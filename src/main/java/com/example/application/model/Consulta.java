@@ -31,6 +31,21 @@ public abstract class Consulta {
         this.motivo = motivo.strip();
     }
 
+    public static Consulta restaurar(
+        long id, LocalDateTime dataHora, long pacienteId, MedicoConsulta medico, String motivo,
+        TipoConsulta tipo, String especialidade, PrioridadeAtendimento prioridade,
+        SituacaoConsulta situacao, String observacoes
+    ) {
+        Consulta consulta = switch (tipo) {
+            case ROTINA -> new ConsultaRotina(id, dataHora, pacienteId, medico, motivo);
+            case ESPECIALIZADA -> new ConsultaEspecializada(id, dataHora, pacienteId, medico, motivo, especialidade);
+            case EMERGENCIA -> new AtendimentoEmergencia(id, dataHora, pacienteId, medico, motivo, prioridade);
+        };
+        consulta.situacao = situacao;
+        consulta.observacoes = observacoes;
+        return consulta;
+    }
+
     public final void atualizarAgendamento(
         LocalDateTime dataHora,
         long pacienteId,
