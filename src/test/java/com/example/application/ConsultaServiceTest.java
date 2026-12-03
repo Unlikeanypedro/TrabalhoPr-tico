@@ -136,7 +136,7 @@ class ConsultaServiceTest {
 
     @Test
     void validaEspecialidadeAPartirDoCadastroENaoSalvaDadosInvalidos() {
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ProfissionalIncompativelException.class, () ->
             service.agendarEspecializada(
                 HORARIO,
                 10,
@@ -145,7 +145,7 @@ class ConsultaServiceTest {
                 "Cardiologia"
             )
         );
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ProfissionalIncompativelException.class, () ->
             service.agendarEspecializada(
                 HORARIO,
                 10,
@@ -238,7 +238,7 @@ class ConsultaServiceTest {
         long id = service
             .agendarEspecializada(HORARIO, 10, 2, "Avaliação", "Cardiologia")
             .getId();
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ProfissionalIncompativelException.class, () ->
             service.atualizar(id, HORARIO.plusDays(1), 20, 1, "Retorno")
         );
         assertThrows(NaoEncontradoException.class, () ->
@@ -258,7 +258,7 @@ class ConsultaServiceTest {
             .agendarEspecializada(HORARIO, 10, 2, "Retorno", "Cardiologia")
             .getId();
         referencias.registrarMedico(new MedicoConsulta(2, "Neurologia"));
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ProfissionalIncompativelException.class, () ->
             service.alterarSituacao(id, SituacaoConsulta.EM_ATENDIMENTO)
         );
         assertEquals(

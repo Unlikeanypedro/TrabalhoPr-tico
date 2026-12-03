@@ -1,5 +1,6 @@
 package com.example.application.model;
 
+import com.example.application.exception.ProfissionalIncompativelException;
 import java.time.LocalDateTime;
 
 public final class ConsultaEspecializada extends Consulta {
@@ -24,7 +25,7 @@ public final class ConsultaEspecializada extends Consulta {
         if (
             medico == null ||
             !especialidade.equalsIgnoreCase(medico.especialidade())
-        ) throw new IllegalArgumentException(
+        ) throw new ProfissionalIncompativelException(
             "A especialidade do médico deve ser compatível com a consulta."
         );
     }

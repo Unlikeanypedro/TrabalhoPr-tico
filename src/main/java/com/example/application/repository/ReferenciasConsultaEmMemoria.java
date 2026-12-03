@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Comparator;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
@@ -20,7 +21,7 @@ public class ReferenciasConsultaEmMemoria implements ReferenciasConsulta {
     private final PacienteRepository pacienteRepository;
 
     private final Set<Long> pacientes = new HashSet<>();
-    private final Set<MedicoConsulta> medicos = new HashSet<>();
+    private final Map<Long, MedicoConsulta> medicos = new ConcurrentHashMap<>();
 
     public ReferenciasConsultaEmMemoria() {
         this.profissionais = null;
@@ -55,7 +56,7 @@ public class ReferenciasConsultaEmMemoria implements ReferenciasConsulta {
         if (medico == null) throw new IllegalArgumentException(
             "Informe o médico responsável."
         );
-        medicos.add(medico);
+        medicos.put(medico.id(), medico);
     }
 
     @Override
@@ -72,20 +73,14 @@ public class ReferenciasConsultaEmMemoria implements ReferenciasConsulta {
             var profissional = profissionais.buscarPorId(medicoId);
             if (profissional.isPresent()) return profissional.map(p -> new MedicoConsulta(p.getId(), p.getEspecialidade()));
         }
-        for (var m : medicos) {
-            if (m.id() == medicoId) return Optional.of(m);
-        }
-        return Optional.empty();
+        return Optional.ofNullable(medicos.get(medicoId));
     }
 
     @Override
     public List<MedicoConsulta> listarMedicos() {
-        Map<Long, MedicoConsulta> disponiveis = new HashMap<>();
+        Map<Long, MedicoConsulta> disponiveis = new HashMap<>(medicos);
         if (profissionais != null) profissionais.listar().forEach(p ->
             disponiveis.put(p.getId(), new MedicoConsulta(p.getId(), p.getEspecialidade())));
-        disponiveis.putAll(
-            medicos.stream().collect(java.util.stream.Collectors.toMap(MedicoConsulta::id, m -> m))
-        );
         return disponiveis.values().stream().sorted(Comparator.comparingLong(MedicoConsulta::id)).toList();
     }
 }

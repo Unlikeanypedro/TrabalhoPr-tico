@@ -111,7 +111,12 @@ public class ConsultaViewController {
             redirect.addFlashAttribute("mensagem", "Situação atualizada.");
             return "redirect:/consultas.html/atendimento/" + id;
         } catch (IllegalArgumentException | ConflitoException | NaoEncontradoException e) {
-            model.addAttribute("erro", e instanceof IllegalArgumentException ? "Informe uma situação válida para a consulta." : e.getMessage());
+            String mensagem = switch (e) {
+                case ProfissionalIncompativelException incompatibilidade -> incompatibilidade.getMessage();
+                case IllegalArgumentException invalida -> "Informe uma situação válida para a consulta.";
+                default -> e.getMessage();
+            };
+            model.addAttribute("erro", mensagem);
             preencherAtendimento(id, model);
             return preencherPagina(model);
         }

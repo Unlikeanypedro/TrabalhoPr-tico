@@ -106,6 +106,17 @@ class ConsultaViewTest {
         assertEquals(2, service.listar(null, null, null, null).size());
     }
 
+    @Test void mostraIncompatibilidadeAoIniciarAtendimentoEPreservaSituacao() throws Exception {
+        long id = service.agendarEspecializada(HORARIO, 8010, 8002, "Retorno", "Cardiologia").getId();
+        referencias.registrarMedico(new MedicoConsulta(8002, "Neurologia"));
+
+        var resposta = enviar("POST", "/consultas.html/" + id + "/situacao", "situacao=EM_ATENDIMENTO");
+
+        assertEquals(200, resposta.statusCode());
+        assertTrue(resposta.body().contains("A especialidade do médico deve ser compatível com a consulta."));
+        assertEquals(SituacaoConsulta.AGENDADA, service.buscar(id).getSituacao());
+    }
+
     @Test void errosDeBindingEVinculosPreservamFormularioSemGravar() throws Exception {
         for (String dados : new String[] { DADOS.replace("8010", "abc"),
                 DADOS.replace("2026-11-20T10%3A30", "invalido"), DADOS.replace("ROTINA", "INVALIDO") }) {

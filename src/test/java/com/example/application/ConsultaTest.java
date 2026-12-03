@@ -3,6 +3,7 @@ package com.example.application;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.example.application.exception.ConflitoException;
+import com.example.application.exception.ProfissionalIncompativelException;
 import com.example.application.model.*;
 import java.time.LocalDateTime;
 import java.util.Set;
@@ -206,7 +207,7 @@ class ConsultaTest {
 
     @Test
     void especializadaExigeMedicoComEspecialidadeCompativelInclusiveNaEdicao() {
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ProfissionalIncompativelException.class, () ->
             new ConsultaEspecializada(
                 1,
                 HORARIO,
@@ -216,7 +217,7 @@ class ConsultaTest {
                 "Cardiologia"
             )
         );
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ProfissionalIncompativelException.class, () ->
             new ConsultaEspecializada(
                 1,
                 HORARIO,
@@ -256,7 +257,7 @@ class ConsultaTest {
         );
         assertEquals("CARDIOLOGIA", consulta.getEspecialidade());
         assertEquals(TipoConsulta.ESPECIALIZADA, consulta.getTipo());
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ProfissionalIncompativelException.class, () ->
             consulta.atualizarAgendamento(
                 HORARIO.plusDays(1),
                 20,

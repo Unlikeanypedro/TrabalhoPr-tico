@@ -375,13 +375,15 @@ class ConsultaApiTest {
         );
         assertEquals(antes, enviar("GET", local, null).body());
         referencias.registrarMedico(new MedicoConsulta(902, "Neurologia"));
-        verificarErro(
-            400,
-            enviar(
-                "PATCH",
-                local + "/situacao",
-                "{\"situacao\":\"EM_ATENDIMENTO\"}"
-            )
+        var incompatibilidade = enviar(
+            "PATCH",
+            local + "/situacao",
+            "{\"situacao\":\"EM_ATENDIMENTO\"}"
+        );
+        verificarErro(400, incompatibilidade);
+        assertEquals(
+            "A especialidade do médico deve ser compatível com a consulta.",
+            mapper.readTree(incompatibilidade.body()).get("mensagem").asString()
         );
         assertEquals(antes, enviar("GET", local, null).body());
     }
