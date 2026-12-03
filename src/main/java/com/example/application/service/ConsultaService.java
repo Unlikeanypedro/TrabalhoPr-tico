@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +20,17 @@ public class ConsultaService {
         (Consulta consulta) -> consulta instanceof AtendimentoEmergencia emergencia ? emergencia.getPrioridade() : null,
         Comparator.nullsLast(Comparator.reverseOrder())
     ).thenComparing(ORDEM_CRONOLOGICA);
+    private static final Comparator<Consulta> POR_PROFISSIONAL = Comparator.comparingLong(consulta -> consulta.getMedico().id());
+    private static final Comparator<Consulta> POR_TIPO = Comparator.comparing(consulta -> consulta.getTipo().getDescricao());
+    private static final Map<String, Comparator<Consulta>> ORDENACOES = Map.of(
+        "data-asc", ORDEM_CRONOLOGICA,
+        "data-desc", Comparator.comparing(Consulta::getDataHora).reversed().thenComparingLong(Consulta::getId),
+        "profissional-asc", POR_PROFISSIONAL.thenComparingLong(Consulta::getId),
+        "profissional-desc", POR_PROFISSIONAL.reversed().thenComparingLong(Consulta::getId),
+        "tipo-asc", POR_TIPO.thenComparingLong(Consulta::getId),
+        "tipo-desc", POR_TIPO.reversed().thenComparingLong(Consulta::getId),
+        "prioridade-desc", ORDEM_POR_PRIORIDADE
+    );
 
     private final ConsultaRepository repository;
     private final ReferenciasConsulta referencias;
@@ -130,12 +142,13 @@ public class ConsultaService {
             && (medicoId == null || consulta.getMedico().id() == medicoId)
             && (tipo == null || consulta.getTipo() == tipo)
             && (situacao == null || consulta.getSituacao() == situacao);
-        Comparator<Consulta> comparador = switch (ordem) {
-            case "data-asc" -> ORDEM_CRONOLOGICA;
-            case "prioridade-desc" -> ORDEM_POR_PRIORIDADE;
-            default -> throw new IllegalArgumentException("Ordenação inválida. Use data-asc ou prioridade-desc.");
-        };
+        if (!aceitaOrdenacao(ordem)) throw new IllegalArgumentException("Informe uma ordenação válida para as consultas.");
+        Comparator<Consulta> comparador = ORDENACOES.get(ordem);
         return consultar(filtro, comparador);
+    }
+
+    public static boolean aceitaOrdenacao(String ordem) {
+        return ordem != null && ORDENACOES.containsKey(ordem);
     }
 
     private List<Consulta> consultar(Predicate<Consulta> filtro, Comparator<Consulta> ordem) {

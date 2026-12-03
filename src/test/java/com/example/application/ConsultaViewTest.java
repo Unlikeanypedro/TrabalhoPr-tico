@@ -26,6 +26,8 @@ class ConsultaViewTest {
     @Autowired ConsultaService service;
     @Autowired ConsultaRepository repository;
     @Autowired ReferenciasConsultaEmMemoria referencias;
+    @Autowired PacienteRepository pacientes;
+    @Autowired ProfissionalRepository profissionais;
     private final HttpClient cliente = HttpClient.newBuilder()
         .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
     private static final LocalDateTime HORARIO = LocalDateTime.of(2026, 11, 20, 10, 30);
@@ -62,6 +64,10 @@ class ConsultaViewTest {
         assertEquals(200, nova.statusCode());
         assertTrue(nova.body().contains("id=\"formulario-consulta\""));
         assertTrue(nova.body().contains("action=\"/consultas.html\""));
+        assertTrue(nova.body().contains("data-metodo=\"POST\""));
+        assertTrue(nova.body().contains("data-campos=\"tipo dataHora pacienteId medicoId motivo especialidade prioridade\""));
+        assertTrue(nova.body().contains("src=\"/js/formularios-rest.js\""));
+        assertTrue(nova.body().contains("src=\"/js/consultas.js\""));
         assertTrue(nova.body().contains("value=\"8002\""));
     }
 
@@ -141,12 +147,14 @@ class ConsultaViewTest {
 
     @Test void filtrosOrdenacaoEPaginacaoFuncionamNoServidor() throws Exception {
         for (int i = 0; i < 7; i++) service.agendarRotina(HORARIO.plusMinutes(i), 8010, 8001, "Consulta " + i);
-        var primeira = enviar("GET", "/consultas.html?data=2026-11-20&medicoId=8001&tipo=ROTINA&ordem=data-desc", null);
+        var primeira = enviar("GET", "/consultas.html?data=2026-11-20&pacienteId=8010&medicoId=8001&tipo=ROTINA&situacao=AGENDADA&ordem=data-desc", null);
         assertEquals(200, primeira.statusCode());
         assertTrue(primeira.body().contains("Exibindo 1 a 5 de 7 consultas"));
         assertTrue(primeira.body().indexOf("20/11/2026 10:36") < primeira.body().indexOf("20/11/2026 10:35"));
         assertFalse(primeira.body().contains("20/11/2026 10:30"));
         assertTrue(primeira.body().contains("medicoId=8001"));
+        assertTrue(primeira.body().contains("pacienteId=8010"));
+        assertTrue(primeira.body().contains("situacao=AGENDADA"));
         assertTrue(primeira.body().contains("tipo=ROTINA"));
         var segunda = enviar("GET", "/consultas.html?medicoId=8001&ordem=data-desc&pagina=1", null).body();
         assertTrue(segunda.contains("Exibindo 6 a 7 de 7 consultas"));
@@ -159,13 +167,38 @@ class ConsultaViewTest {
             assertEquals(200, enviar("GET", "/consultas.html?ordem=" + ordem, null).statusCode());
     }
 
+    @Test void exibeNomesDoCadastroEPrioridadeDasEmergencias() throws Exception {
+        var paciente = new Paciente();
+        paciente.setId(8110);
+        paciente.setNome("Ana de Souza");
+        pacientes.salvar(paciente);
+        profissionais.salvar(new ClinicoGeral(8101, "João da Silva", "CRM 8101", "31999999999", "joao@example.com"));
+        try {
+            service.registrarEmergencia(HORARIO, 8110, 8101, "Retorno", PrioridadeAtendimento.BAIXA);
+            var critica = service.registrarEmergencia(HORARIO.plusHours(1), 8110, 8101, "Dor", PrioridadeAtendimento.CRITICA);
+            var pagina = enviar("GET", "/consultas.html?pacienteId=8110&situacao=AGENDADA&ordem=prioridade-desc", null);
+            assertEquals(200, pagina.statusCode());
+            assertTrue(pagina.body().contains("Ana de Souza"));
+            assertTrue(pagina.body().contains("João da Silva"));
+            assertTrue(pagina.body().contains("value=\"prioridade-desc\" selected"));
+            assertTrue(pagina.body().contains("Emergência · Crítica"));
+            assertTrue(pagina.body().indexOf("Emergência · Crítica") < pagina.body().indexOf("Emergência · Baixa"));
+            var atendimento = enviar("GET", "/consultas.html/atendimento/" + critica.getId(), null);
+            assertTrue(atendimento.body().contains("data-api=\"/consultas/" + critica.getId() + "/situacao\""));
+        } finally {
+            profissionais.excluir(8101);
+            pacientes.excluir(8110);
+        }
+    }
+
     @Test void atendimentoPermiteSomenteTransicoesValidasEObservacoesAposInicio() throws Exception {
         long id = service.agendarRotina(HORARIO, 8010, 8001, "Avaliação").getId();
         String local = "/consultas.html/atendimento/" + id;
         var pagina = enviar("GET", local, null);
         assertEquals(200, pagina.statusCode());
-        assertTrue(pagina.body().contains("value=\"CONFIRMADA\""));
-        assertFalse(pagina.body().contains("value=\"CONCLUIDA\""));
+        String painelAtendimento = pagina.body().substring(pagina.body().indexOf("id=\"atendimento\""));
+        assertTrue(painelAtendimento.contains("value=\"CONFIRMADA\""));
+        assertFalse(painelAtendimento.contains("value=\"CONCLUIDA\""));
         assertFalse(pagina.body().contains("name=\"observacoes\""));
         var invalida = enviar("POST", "/consultas.html/" + id + "/situacao", "situacao=CONCLUIDA");
         assertEquals(200, invalida.statusCode());
@@ -181,7 +214,7 @@ class ConsultaViewTest {
         assertEquals(302, enviar("POST", "/consultas.html/" + id + "/situacao", "situacao=CONCLUIDA").statusCode());
         var concluida = enviar("GET", local, null).body();
         assertTrue(concluida.contains("Concluída"));
-        assertFalse(concluida.contains("name=\"situacao\""));
+        assertFalse(concluida.contains("id=\"situacao\""));
         assertEquals(409, enviar("GET", "/consultas.html/editar/" + id, null).statusCode());
         var erro = enviar("POST", "/consultas.html", DADOS + "&id=" + id);
         assertEquals(200, erro.statusCode());
@@ -249,7 +282,7 @@ class ConsultaViewTest {
         var atendimento = enviar("GET", "/consultas.html/atendimento/" + id, null);
         assertEquals(200, atendimento.statusCode());
         assertTrue(atendimento.body().contains("Não compareceu"));
-        assertFalse(atendimento.body().contains("name=\"situacao\""));
+        assertFalse(atendimento.body().contains("id=\"situacao\""));
         assertFalse(atendimento.body().contains("name=\"observacoes\""));
         var resposta = cliente.send(HttpRequest.newBuilder(URI.create("http://localhost:" + porta
                 + "/consultas/" + id + "/situacao"))

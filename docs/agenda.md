@@ -16,3 +16,5 @@ O cadastro de procedimentos já realizados continua sendo histórico. O vínculo
 `GET /consultas` aceita `pacienteId`, `medicoId`, `data` (`AAAA-MM-DD`), `tipo` e `situacao` como filtros combináveis. Um ID de paciente positivo sem consultas correspondentes retorna uma lista vazia.
 
 A ordenação padrão é `ordem=data-asc`, por data e horário. Com `ordem=prioridade-desc`, as emergências aparecem em ordem Crítica, Alta, Moderada e Baixa, seguidas das demais consultas. Os empates de prioridade são resolvidos por data e horário e, depois, por ID. Use `tipo=EMERGENCIA` para listar somente emergências.
+
+A tela usa a mesma API para atualizar a lista, criar, editar e excluir consultas, registrar observações e alterar a situação. Para as demais opções da tela, a API aceita `data-desc`, `profissional-asc`, `profissional-desc`, `tipo-asc` e `tipo-desc`. Os controles de paginação mantêm os filtros da listagem.

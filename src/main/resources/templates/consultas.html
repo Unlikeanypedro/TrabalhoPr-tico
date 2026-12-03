@@ -31,17 +31,32 @@
             </div>
             <p id="mensagem" role="status" th:if="${mensagem}" th:text="${mensagem}"></p>
             <p id="erro" role="alert" th:if="${erro}" th:text="${erro}"></p>
+            <p id="resultado-rest" role="status" tabindex="-1" hidden th:data-voltar="@{/consultas.html}"></p>
             <section class="painel">
                 <h2>Filtrar consultas</h2>
                 <form id="formulario-filtro" class="filtros" th:action="@{/consultas.html}" method="get">
                     <label for="filtro-data">Data
                         <input type="date" id="filtro-data" name="data" th:value="${filtroData}" />
                     </label>
+                    <label for="filtro-paciente">Paciente
+                        <select id="filtro-paciente" name="pacienteId">
+                            <option value="">Todos</option>
+                            <option th:each="p : ${nomesPacientes}" th:value="${p.key}" th:selected="${p.key == filtroPaciente}" th:text="${p.value}"></option>
+                            <option th:if="${filtroPaciente != null && !nomesPacientes.containsKey(filtroPaciente)}" th:value="${filtroPaciente}" selected th:text="${'Paciente #' + filtroPaciente}"></option>
+                        </select>
+                    </label>
                     <label for="filtro-profissional">Profissional
                         <select id="filtro-profissional" name="medicoId">
                             <option value="">Todos</option>
                             <option th:each="m : ${medicos}" th:value="${m.id()}" th:selected="${m.id() == filtroMedico}"
-                                th:text="${'Médico #' + m.id()}"></option>
+                                th:text="${nomesMedicos[m.id()] ?: 'Médico #' + m.id()}"></option>
+                            <option th:if="${filtroMedico != null && !#lists.contains(medicos.![id()], filtroMedico)}" th:value="${filtroMedico}" selected th:text="${'Médico #' + filtroMedico}"></option>
+                        </select>
+                    </label>
+                    <label for="filtro-situacao">Situação
+                        <select id="filtro-situacao" name="situacao">
+                            <option value="">Todas</option>
+                            <option th:each="s : ${situacoes}" th:value="${s}" th:selected="${s == filtroSituacao}" th:text="${s.descricao}"></option>
                         </select>
                     </label>
                     <label for="filtro-tipo">Tipo
@@ -58,9 +73,9 @@
                             <option value="profissional-desc" th:selected="${ordem == 'profissional-desc'}">Profissional (decrescente)</option>
                             <option value="tipo-asc" th:selected="${ordem == 'tipo-asc'}">Tipo (crescente)</option>
                             <option value="tipo-desc" th:selected="${ordem == 'tipo-desc'}">Tipo (decrescente)</option>
+                            <option value="prioridade-desc" th:selected="${ordem == 'prioridade-desc'}">Prioridade das emergências</option>
                         </select>
                     </label>
-                    <input th:if="${filtroSituacao != null}" type="hidden" name="situacao" th:value="${filtroSituacao}" />
                     <div class="botoes">
                         <button type="submit" id="botao-filtrar">Filtrar</button>
                         <a class="botao secundario" id="botao-limpar-filtros" th:href="@{/consultas.html}">Limpar filtros</a>
@@ -68,41 +83,52 @@
                 </form>
             </section>
             <section>
-                <p class="resumo" id="resumo-resultados" th:text="${total == 0 ? 'Nenhuma consulta encontrada.' : 'Exibindo ' + inicio + ' a ' + fim + ' de ' + total + ' consultas'}"></p>
+                <p class="resumo" id="resumo-resultados" aria-live="polite" th:text="${total == 0 ? 'Nenhuma consulta encontrada.' : 'Exibindo ' + inicio + ' a ' + fim + ' de ' + total + ' consultas'}"></p>
                 <div class="tabela-rolavel">
-                    <table id="tabela-consultas">
+                    <table id="tabela-consultas" th:data-api="@{/consultas}">
                         <thead>
-                            <tr><th>Data</th><th>Profissional</th><th>Tipo</th><th>Situação</th><th>Ações</th></tr>
+                            <tr><th>Data</th><th>Paciente</th><th>Profissional</th><th>Tipo</th><th>Situação</th><th>Ações</th></tr>
                         </thead>
                         <tbody>
-                            <tr th:each="c : ${consultas}">
-                                <td th:text="${#temporals.format(c.dataHora, 'dd/MM/yyyy HH:mm')}"></td>
-                                <td th:text="${'Médico #' + c.medico.id()}"></td>
-                                <td th:text="${c.tipo.descricao}"></td>
-                                <td><span th:class="${c.situacao.name() == 'CANCELADA' || c.situacao.name() == 'NAO_COMPARECEU' ? 'situacao-ocupado' : 'situacao-disponivel'}" th:text="${c.situacao.descricao}"></span></td>
+                            <th:block th:each="c : ${consultas}">
+                            <tr th:fragment="linhaConsulta(c)" th:with="situacao=${c?.situacao?.name()}">
+                                <td data-campo="dataHora" th:text="${c == null ? '' : #temporals.format(c.dataHora, 'dd/MM/yyyy HH:mm')}"></td>
+                                <td data-campo="paciente" th:text="${c == null ? '' : (nomesPacientes[c.pacienteId] ?: 'Paciente #' + c.pacienteId)}"></td>
+                                <td data-campo="profissional" th:text="${c == null ? '' : (nomesMedicos[c.medicoId] ?: 'Médico #' + c.medicoId)}"></td>
+                                <td data-campo="tipo" th:text="${c == null ? '' : c.tipo.descricao + (c.prioridade == null ? '' : ' · ' + c.prioridade.descricao)}"></td>
+                                <td><span data-campo="situacao" th:class="${situacao == 'CANCELADA' || situacao == 'NAO_COMPARECEU' ? 'situacao-ocupado' : 'situacao-disponivel'}" th:text="${c?.situacao?.descricao}"></span></td>
                                 <td>
                                     <div class="botoes">
-                                        <a th:if="${c.situacao.name() == 'AGENDADA' || c.situacao.name() == 'CONFIRMADA'}" class="botao secundario botao-editar" th:href="@{/consultas.html/editar/{id}(id=${c.id})} + '#nova-consulta'">Editar</a>
-                                        <form th:if="${c.situacao.name() != 'EM_ATENDIMENTO' && c.situacao.name() != 'CONCLUIDA'}" th:action="@{/consultas.html/{id}/excluir(id=${c.id})}" method="post" onsubmit="return confirm('Excluir esta consulta?')">
+                                        <a data-acao="editar" th:if="${c == null || situacao == 'AGENDADA' || situacao == 'CONFIRMADA'}" class="botao secundario botao-editar" th:href="${c != null} ? @{/consultas.html/editar/{id}(id=${c.id})} + '#nova-consulta' : ${null}">Editar</a>
+                                        <form data-acao="excluir" th:if="${situacao != 'EM_ATENDIMENTO' && situacao != 'CONCLUIDA'}"
+                                            th:action="${c != null} ? @{/consultas.html/{id}/excluir(id=${c.id})} : ${null}" method="post" onsubmit="return confirm('Excluir esta consulta?')"
+                                            th:data-api="${c != null} ? @{/consultas/{id}(id=${c.id})} : ${null}" data-metodo="DELETE" data-sucesso="Consulta excluída.">
                                             <button type="submit" class="secundario botao-excluir">Excluir</button>
                                         </form>
-                                        <a class="botao secundario" th:href="@{/consultas.html/atendimento/{id}(id=${c.id})} + '#atendimento'">Atendimento</a>
+                                        <a data-acao="atendimento" class="botao secundario" th:href="${c != null} ? @{/consultas.html/atendimento/{id}(id=${c.id})} + '#atendimento' : ${null}">Atendimento</a>
                                     </div>
                                 </td>
                             </tr>
+                            </th:block>
                         </tbody>
                     </table>
                 </div>
-                <nav class="paginacao" id="paginacao" aria-label="Paginação das consultas">
-                    <a class="botao secundario" id="botao-anterior" th:if="${pagina > 0}" th:href="@{/consultas.html(data=${filtroData},medicoId=${filtroMedico},tipo=${filtroTipo},situacao=${filtroSituacao},ordem=${ordem},pagina=${pagina - 1})}">Anterior</a>
+                <template id="linha-consulta"><tr th:replace="~{::linhaConsulta(null)}"></tr></template>
+                <template id="rotulos-prioridades"><span th:each="p : ${prioridades}" th:data-prioridade="${p}" th:text="${p.descricao}"></span></template>
+                <nav class="paginacao" id="paginacao" aria-label="Paginação das consultas" th:data-pagina="${pagina}" th:data-tamanho="${tamanhoPagina}">
+                    <a class="botao secundario" id="botao-anterior" th:if="${pagina > 0}" th:href="@{/consultas.html(data=${filtroData},pacienteId=${filtroPaciente},medicoId=${filtroMedico},tipo=${filtroTipo},situacao=${filtroSituacao},ordem=${ordem},pagina=${pagina - 1})}">Anterior</a>
                     <button type="button" class="secundario" id="botao-anterior" th:if="${pagina == 0}" disabled>Anterior</button>
-                    <a class="botao secundario" id="botao-proximo" th:if="${pagina < ultimaPagina}" th:href="@{/consultas.html(data=${filtroData},medicoId=${filtroMedico},tipo=${filtroTipo},situacao=${filtroSituacao},ordem=${ordem},pagina=${pagina + 1})}">Próximo</a>
+                    <a class="botao secundario" id="botao-proximo" th:if="${pagina < ultimaPagina}" th:href="@{/consultas.html(data=${filtroData},pacienteId=${filtroPaciente},medicoId=${filtroMedico},tipo=${filtroTipo},situacao=${filtroSituacao},ordem=${ordem},pagina=${pagina + 1})}">Próximo</a>
                     <button type="button" class="secundario" id="botao-proximo" th:if="${pagina == ultimaPagina}" disabled>Próximo</button>
                 </nav>
             </section>
             <section class="painel" id="nova-consulta" th:if="${formulario != null}">
                 <h2 th:text="${formulario.id == null ? 'Nova consulta' : 'Editar consulta #' + formulario.id}"></h2>
-                <form id="formulario-consulta" th:action="@{/consultas.html}" th:object="${formulario}" method="post">
+                <form id="formulario-consulta" th:action="@{/consultas.html}" th:object="${formulario}" method="post"
+                    th:data-api="${formulario.id == null} ? @{/consultas} : @{/consultas/{id}(id=${formulario.id})}"
+                    th:data-metodo="${formulario.id == null ? 'POST' : 'PUT'}"
+                    th:data-campos="${formulario.id == null ? 'tipo dataHora pacienteId medicoId motivo especialidade prioridade' : 'dataHora pacienteId medicoId motivo'}"
+                    data-sucesso="Consulta salva.">
                     <input type="hidden" th:field="*{id}" />
                     <input th:if="${formulario.id != null}" type="hidden" name="tipo" th:value="${formulario.tipo}" />
                     <input th:if="${formulario.id != null}" type="hidden" name="prioridade" th:value="${formulario.prioridade}" />
@@ -116,13 +142,18 @@
                         <label for="dataHora">Data e horário
                             <input type="datetime-local" th:field="*{dataHora}" step="1" required />
                         </label>
-                        <label for="pacienteId">ID do paciente
-                            <input type="number" th:field="*{pacienteId}" min="1" step="1" required />
+                        <label for="pacienteId">Paciente
+                            <select th:field="*{pacienteId}" required>
+                                <option value="">Selecione</option>
+                                <option th:each="p : ${nomesPacientes}" th:value="${p.key}" th:text="${p.value}"></option>
+                                <option th:if="${formulario.pacienteId != null && !nomesPacientes.containsKey(formulario.pacienteId)}"
+                                    th:value="${formulario.pacienteId}" th:text="${'Paciente #' + formulario.pacienteId}"></option>
+                            </select>
                         </label>
                         <label for="medicoId">Profissional
                             <select th:field="*{medicoId}" required>
                                 <option value="">Selecione</option>
-                                <option th:each="m : ${medicos}" th:value="${m.id()}" th:text="${'Médico #' + m.id() + (m.especialidade() == null ? '' : ' — ' + m.especialidade())}"></option>
+                                <option th:each="m : ${medicos}" th:value="${m.id()}" th:text="${(nomesMedicos[m.id()] ?: 'Médico #' + m.id()) + (m.especialidade() == null ? '' : ' · ' + m.especialidade())}"></option>
                             </select>
                         </label>
                         <label for="motivo">Motivo
@@ -147,8 +178,8 @@
             <section class="painel" id="atendimento" th:if="${atendimento != null}">
                 <h2 th:text="${'Atendimento da consulta #' + atendimento.id}"></h2>
                 <div class="grupo">
-                    <p th:text="${'Paciente #' + atendimento.pacienteId}"></p>
-                    <p th:text="${'Médico #' + atendimento.medicoId}"></p>
+                    <p th:text="${nomesPacientes[atendimento.pacienteId] ?: 'Paciente #' + atendimento.pacienteId}"></p>
+                    <p th:text="${nomesMedicos[atendimento.medicoId] ?: 'Médico #' + atendimento.medicoId}"></p>
                     <p th:text="${#temporals.format(atendimento.dataHora, 'dd/MM/yyyy HH:mm')}"></p>
                     <p th:text="${atendimento.tipo.descricao}"></p>
                     <p th:text="${atendimento.situacao.descricao}"></p>
@@ -156,7 +187,9 @@
                     <p th:if="${atendimento.especialidade != null}" th:text="${atendimento.especialidade}"></p>
                     <p th:if="${atendimento.prioridade != null}" th:text="${atendimento.prioridade.descricao}"></p>
                 </div>
-                <form th:if="${!#lists.isEmpty(proximasSituacoes)}" th:action="@{/consultas.html/{id}/situacao(id=${atendimento.id})}" method="post">
+                <form th:if="${!#lists.isEmpty(proximasSituacoes)}" th:action="@{/consultas.html/{id}/situacao(id=${atendimento.id})}" method="post"
+                    th:data-api="@{/consultas/{id}/situacao(id=${atendimento.id})}" data-metodo="PATCH" data-campos="situacao"
+                    th:data-voltar="@{/consultas.html/atendimento/{id}(id=${atendimento.id})} + '#atendimento'" data-sucesso="Situação atualizada.">
                     <div class="grupo">
                         <label for="situacao">Alterar situação
                             <select name="situacao" id="situacao" required>
@@ -167,7 +200,9 @@
                         <div class="botoes"><button type="submit">Atualizar situação</button></div>
                     </div>
                 </form>
-                <form th:if="${permiteObservacoes}" th:action="@{/consultas.html/{id}/observacoes(id=${atendimento.id})}" method="post">
+                <form th:if="${permiteObservacoes}" th:action="@{/consultas.html/{id}/observacoes(id=${atendimento.id})}" method="post"
+                    th:data-api="@{/consultas/{id}/observacoes(id=${atendimento.id})}" data-metodo="PATCH" data-campos="observacoes"
+                    th:data-voltar="@{/consultas.html/atendimento/{id}(id=${atendimento.id})} + '#atendimento'" data-sucesso="Observações salvas.">
                     <div class="grupo">
                         <label for="observacoes">Observações
                             <input type="text" id="observacoes" name="observacoes" th:value="${observacoes}" required />
@@ -179,5 +214,7 @@
                 <a class="botao secundario" th:href="@{/consultas.html}">Voltar</a>
             </section>
         </main>
+        <script th:src="@{/js/formularios-rest.js}" defer></script>
+        <script th:src="@{/js/consultas.js}" type="module"></script>
     </body>
 </html>

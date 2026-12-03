@@ -2,7 +2,9 @@ package com.example.application.controller;
 
 import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -15,6 +17,8 @@ import com.example.application.dto.*;
 import com.example.application.exception.*;
 import com.example.application.model.*;
 import com.example.application.service.ConsultaService;
+import com.example.application.service.PacienteService;
+import com.example.application.service.ProfissionalService;
 import com.example.application.service.ReferenciasConsulta;
 
 @Controller
@@ -23,19 +27,25 @@ public class ConsultaViewController {
     private static final int TAMANHO_PAGINA = 5;
     private final ConsultaService service;
     private final ReferenciasConsulta referencias;
+    private final PacienteService pacientes;
+    private final ProfissionalService profissionais;
 
-    public ConsultaViewController(ConsultaService service, ReferenciasConsulta referencias) {
+    public ConsultaViewController(ConsultaService service, ReferenciasConsulta referencias,
+            PacienteService pacientes, ProfissionalService profissionais) {
         this.service = service;
         this.referencias = referencias;
+        this.pacientes = pacientes;
+        this.profissionais = profissionais;
     }
 
     @GetMapping
     public String listar(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
-            @RequestParam(required = false) Long medicoId, @RequestParam(required = false) TipoConsulta tipo,
+            @RequestParam(required = false) Long pacienteId, @RequestParam(required = false) Long medicoId,
+            @RequestParam(required = false) TipoConsulta tipo,
             @RequestParam(required = false) SituacaoConsulta situacao,
             @RequestParam(defaultValue = "data-asc") String ordem,
             @RequestParam(defaultValue = "0") int pagina, Model model) {
-        return preencherPagina(model, data, medicoId, tipo, situacao, ordem, pagina);
+        return preencherPagina(model, data, pacienteId, medicoId, tipo, situacao, ordem, pagina);
     }
 
     @GetMapping("/nova")
@@ -169,26 +179,15 @@ public class ConsultaViewController {
     }
 
     private String preencherPagina(Model model) {
-        return preencherPagina(model, null, null, null, null, "data-asc", 0);
+        return preencherPagina(model, null, null, null, null, null, "data-asc", 0);
     }
 
-    private String preencherPagina(Model model, LocalDate data, Long medicoId, TipoConsulta tipo,
+    private String preencherPagina(Model model, LocalDate data, Long pacienteId, Long medicoId, TipoConsulta tipo,
             SituacaoConsulta situacao, String ordem, int pagina) {
-        String ordenacao = switch (ordem) {
-            case "data-desc", "profissional-asc", "profissional-desc", "tipo-asc", "tipo-desc" -> ordem;
-            default -> "data-asc";
-        };
-        Comparator<Consulta> comparador = switch (ordenacao) {
-            case "data-desc" -> Comparator.comparing(Consulta::getDataHora).reversed();
-            case "profissional-asc" -> Comparator.comparingLong(c -> c.getMedico().id());
-            case "profissional-desc" -> Comparator.comparingLong((Consulta c) -> c.getMedico().id()).reversed();
-            case "tipo-asc" -> Comparator.comparing(c -> c.getTipo().getDescricao());
-            case "tipo-desc" -> Comparator.comparing((Consulta c) -> c.getTipo().getDescricao()).reversed();
-            default -> Comparator.comparing(Consulta::getDataHora);
-        };
-        java.util.List<Consulta> filtradas;
-        try { filtradas = service.listar(data, medicoId, tipo, situacao).stream()
-            .sorted(comparador.thenComparingLong(Consulta::getId)).toList(); }
+        String ordenacao = ConsultaService.aceitaOrdenacao(ordem) ? ordem : "data-asc";
+        List<ConsultaResponse> filtradas;
+        try { filtradas = service.listar(data, pacienteId, medicoId, tipo, situacao, ordenacao).stream()
+            .map(ConsultaResponse::de).toList(); }
         catch (IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage()); }
         int total = filtradas.size();
         int ultima = total == 0 ? 0 : (total - 1) / TAMANHO_PAGINA;
@@ -197,14 +196,24 @@ public class ConsultaViewController {
         int fim = Math.min(inicio + TAMANHO_PAGINA, total);
         model.addAttribute("consultas", filtradas.subList(inicio, fim));
         model.addAttribute("medicos", referencias.listarMedicos());
+        Map<Long, String> nomesPacientes = new TreeMap<>();
+        pacientes.listar().forEach(paciente -> nomesPacientes.put(paciente.getId(),
+            paciente.getNome() == null || paciente.getNome().isBlank() ? "Paciente #" + paciente.getId() : paciente.getNome()));
+        Map<Long, String> nomesMedicos = new TreeMap<>();
+        profissionais.listar(null, null, null).forEach(profissional -> nomesMedicos.put(profissional.getId(), profissional.getNome()));
+        model.addAttribute("nomesPacientes", nomesPacientes);
+        model.addAttribute("nomesMedicos", nomesMedicos);
         model.addAttribute("tipos", TipoConsulta.values());
         model.addAttribute("prioridades", PrioridadeAtendimento.values());
+        model.addAttribute("situacoes", SituacaoConsulta.values());
         model.addAttribute("filtroData", data);
+        model.addAttribute("filtroPaciente", pacienteId);
         model.addAttribute("filtroMedico", medicoId);
         model.addAttribute("filtroTipo", tipo);
         model.addAttribute("filtroSituacao", situacao);
         model.addAttribute("ordem", ordenacao);
         model.addAttribute("pagina", atual);
+        model.addAttribute("tamanhoPagina", TAMANHO_PAGINA);
         model.addAttribute("ultimaPagina", ultima);
         model.addAttribute("total", total);
         model.addAttribute("inicio", total == 0 ? 0 : inicio + 1);

@@ -65,7 +65,13 @@ document.addEventListener('submit', async evento => {
         try {
             sessionStorage.setItem(chaveMensagem, formulario.dataset.sucesso);
         } catch {}
-        window.location.assign(painel.dataset.voltar);
+        const destino = new URL(formulario.dataset.voltar || painel.dataset.voltar, window.location.href);
+        if (destino.pathname === window.location.pathname && destino.search === window.location.search) {
+            window.history.replaceState(window.history.state, '', destino);
+            window.location.reload();
+        } else {
+            window.location.assign(destino);
+        }
     } catch (erro) {
         mostrarMensagem('Não foi possível concluir a operação. Confira a conexão com o servidor.', true);
     } finally {
