@@ -192,11 +192,19 @@ class ConsultaApiTest {
         assertEquals("CRITICA", lista.get(2).get("prioridade").asString());
         var filtrada = enviar(
             "GET",
-            "/consultas?data=2026-11-20&medicoId=902&tipo=ESPECIALIZADA&situacao=CONFIRMADA",
+            "/consultas?data=2026-11-20&pacienteId=920&medicoId=902&tipo=ESPECIALIZADA&situacao=CONFIRMADA",
             null
         );
         assertEquals(200, filtrada.statusCode());
         assertEquals(1, mapper.readTree(filtrada.body()).size());
+        var paciente = enviar("GET", "/consultas?pacienteId=910", null);
+        assertEquals(200, paciente.statusCode());
+        var consultasPaciente = mapper.readTree(paciente.body());
+        assertEquals(2, consultasPaciente.size());
+        for (var consulta : consultasPaciente) assertEquals(910, consulta.get("pacienteId").asLong());
+        var semConsultas = enviar("GET", "/consultas?pacienteId=910&medicoId=902", null);
+        assertEquals(200, semConsultas.statusCode());
+        assertEquals(0, mapper.readTree(semConsultas.body()).size());
         assertEquals(
             "Cardiologia",
             mapper
@@ -223,6 +231,32 @@ class ConsultaApiTest {
                 null
             ).body()
         );
+    }
+
+    @Test
+    void ordenaEmergenciasPorPrioridadeComDesempatePorHorarioEId() throws Exception {
+        criar(ROTINA);
+        criar(ESPECIALIZADA);
+        criar(EMERGENCIA.replace("12:30", "11:00").replace("Dor", "Baixa").replace("CRITICA", "BAIXA"));
+        criar(EMERGENCIA.replace("Dor", "Crítica com menor ID"));
+        criar(EMERGENCIA.replace("Dor", "Crítica com maior ID").replace("910", "920").replace("901", "902"));
+        criar(EMERGENCIA.replace("12:30", "11:45").replace("Dor", "Crítica mais cedo"));
+        criar(EMERGENCIA.replace("12:30", "13:00").replace("Dor", "Moderada").replace("CRITICA", "MODERADA"));
+        criar(EMERGENCIA.replace("12:30", "13:30").replace("Dor", "Alta").replace("CRITICA", "ALTA"));
+
+        var resposta = enviar("GET", "/consultas?ordem=prioridade-desc", null);
+        assertEquals(200, resposta.statusCode(), resposta.body());
+        var consultas = mapper.readTree(resposta.body());
+        var motivos = new java.util.ArrayList<String>();
+        for (var consulta : consultas) motivos.add(consulta.get("motivo").asString());
+        assertEquals(List.of("Crítica mais cedo", "Crítica com menor ID", "Crítica com maior ID",
+            "Alta", "Moderada", "Baixa", "Avaliação geral", "Retorno"), motivos);
+
+        var filtrada = enviar("GET", "/consultas?tipo=EMERGENCIA&pacienteId=920&ordem=prioridade-desc", null);
+        assertEquals(200, filtrada.statusCode(), filtrada.body());
+        var emergencias = mapper.readTree(filtrada.body());
+        assertEquals(1, emergencias.size());
+        assertEquals("Crítica com maior ID", emergencias.get(0).get("motivo").asString());
     }
 
     @Test
@@ -429,8 +463,12 @@ class ConsultaApiTest {
             "/consultas?data=2026-02-30",
             "/consultas?medicoId=abc",
             "/consultas?medicoId=0",
+            "/consultas?pacienteId=abc",
+            "/consultas?pacienteId=0",
+            "/consultas?pacienteId=-1",
             "/consultas?tipo=INVALIDO",
             "/consultas?situacao=INVALIDA",
+            "/consultas?ordem=INVALIDA",
         })
             verificarErro(400, enviar("GET", caminho, null));
         for (String dados : new String[] {

@@ -25,12 +25,14 @@ public class ConsultaController {
         @RequestParam(required = false) @DateTimeFormat(
             iso = DateTimeFormat.ISO.DATE
         ) LocalDate data,
+        @RequestParam(required = false) Long pacienteId,
         @RequestParam(required = false) Long medicoId,
         @RequestParam(required = false) TipoConsulta tipo,
-        @RequestParam(required = false) SituacaoConsulta situacao
+        @RequestParam(required = false) SituacaoConsulta situacao,
+        @RequestParam(defaultValue = "data-asc") String ordem
     ) {
         return service
-            .listar(data, medicoId, tipo, situacao)
+            .listar(data, pacienteId, medicoId, tipo, situacao, ordem)
             .stream()
             .map(ConsultaResponse::de)
             .toList();

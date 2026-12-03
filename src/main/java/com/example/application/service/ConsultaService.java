@@ -8,10 +8,17 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ConsultaService {
+    private static final Comparator<Consulta> ORDEM_CRONOLOGICA =
+        Comparator.comparing(Consulta::getDataHora).thenComparingLong(Consulta::getId);
+    private static final Comparator<Consulta> ORDEM_POR_PRIORIDADE = Comparator.comparing(
+        (Consulta consulta) -> consulta instanceof AtendimentoEmergencia emergencia ? emergencia.getPrioridade() : null,
+        Comparator.nullsLast(Comparator.reverseOrder())
+    ).thenComparing(ORDEM_CRONOLOGICA);
 
     private final ConsultaRepository repository;
     private final ReferenciasConsulta referencias;
@@ -105,22 +112,34 @@ public class ConsultaService {
         TipoConsulta tipo,
         SituacaoConsulta situacao
     ) {
+        return listar(data, null, medicoId, tipo, situacao, "data-asc");
+    }
+
+    public List<Consulta> listar(
+        LocalDate data,
+        Long pacienteId,
+        Long medicoId,
+        TipoConsulta tipo,
+        SituacaoConsulta situacao,
+        String ordem
+    ) {
+        if (pacienteId != null) validarId(pacienteId, "paciente");
         if (medicoId != null) validarId(medicoId, "médico");
-        return repository
-            .listar()
-            .stream()
-            .filter(
-                c -> data == null || c.getDataHora().toLocalDate().equals(data)
-            )
-            .filter(c -> medicoId == null || c.getMedico().id() == medicoId)
-            .filter(c -> tipo == null || c.getTipo() == tipo)
-            .filter(c -> situacao == null || c.getSituacao() == situacao)
-            .sorted(
-                Comparator.comparing(Consulta::getDataHora).thenComparingLong(
-                    Consulta::getId
-                )
-            )
-            .toList();
+        Predicate<Consulta> filtro = consulta -> (data == null || consulta.getDataHora().toLocalDate().equals(data))
+            && (pacienteId == null || consulta.getPacienteId() == pacienteId)
+            && (medicoId == null || consulta.getMedico().id() == medicoId)
+            && (tipo == null || consulta.getTipo() == tipo)
+            && (situacao == null || consulta.getSituacao() == situacao);
+        Comparator<Consulta> comparador = switch (ordem) {
+            case "data-asc" -> ORDEM_CRONOLOGICA;
+            case "prioridade-desc" -> ORDEM_POR_PRIORIDADE;
+            default -> throw new IllegalArgumentException("Ordenação inválida. Use data-asc ou prioridade-desc.");
+        };
+        return consultar(filtro, comparador);
+    }
+
+    private List<Consulta> consultar(Predicate<Consulta> filtro, Comparator<Consulta> ordem) {
+        return repository.listar().stream().filter(filtro).sorted(ordem).toList();
     }
 
     public Consulta atualizar(

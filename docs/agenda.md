@@ -10,3 +10,9 @@ Consultas agendadas, confirmadas ou em atendimento ocupam a agenda do paciente e
 - `AtendimentoIndisponivelException` representa um conflito de agenda de paciente ou profissional. A API de consultas responde com HTTP 409. O módulo cirúrgico pode aplicar o mesmo tratamento.
 
 O cadastro de procedimentos já realizados continua sendo histórico. O vínculo com reservas cirúrgicas entra quando o módulo de agendamento fornecer o bean `AgendaCirurgica`.
+
+## Filtros e ordenação de consultas
+
+`GET /consultas` aceita `pacienteId`, `medicoId`, `data` (`AAAA-MM-DD`), `tipo` e `situacao` como filtros combináveis. Um ID de paciente positivo sem consultas correspondentes retorna uma lista vazia.
+
+A ordenação padrão é `ordem=data-asc`, por data e horário. Com `ordem=prioridade-desc`, as emergências aparecem em ordem Crítica, Alta, Moderada e Baixa, seguidas das demais consultas. Os empates de prioridade são resolvidos por data e horário e, depois, por ID. Use `tipo=EMERGENCIA` para listar somente emergências.
