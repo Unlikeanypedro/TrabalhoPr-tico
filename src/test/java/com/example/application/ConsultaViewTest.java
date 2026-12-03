@@ -89,7 +89,11 @@ class ConsultaViewTest {
     @Test void cadastraEspecializadaEEmergenciaEValidaCamposEspecificos() throws Exception {
         var especializada = DADOS.replace("ROTINA", "ESPECIALIZADA").replace("8001", "8002") + "&especialidade=Cardiologia";
         assertEquals(302, enviar("POST", "/consultas.html", especializada).statusCode());
-        assertEquals(302, enviar("POST", "/consultas.html", DADOS.replace("ROTINA", "EMERGENCIA") + "&prioridade=ALTA").statusCode());
+        String emergencia = DADOS.replace("ROTINA", "EMERGENCIA") + "&prioridade=ALTA";
+        var conflito = enviar("POST", "/consultas.html", emergencia);
+        assertEquals(200, conflito.statusCode());
+        assertTrue(conflito.body().contains("O paciente ou o profissional já possui atendimento nesse horário."));
+        assertEquals(302, enviar("POST", "/consultas.html", emergencia.replace("T10%3A30", "T11%3A30")).statusCode());
         assertEquals(1, service.listar(null, null, TipoConsulta.ESPECIALIZADA, null).size());
         assertEquals(1, service.listar(null, null, TipoConsulta.EMERGENCIA, null).size());
         var consulta = service.listar(null, null, TipoConsulta.ESPECIALIZADA, null).getFirst();
@@ -191,7 +195,7 @@ class ConsultaViewTest {
         assertEquals(302, enviar("POST", "/consultas.html/" + id + "/excluir", "").statusCode());
         assertTrue(enviar("GET", "/consultas.html", null).body().contains("Não é possível excluir"));
         assertNotNull(service.buscar(id));
-        long removivel = service.agendarRotina(HORARIO, 8010, 8001, "Avaliação").getId();
+        long removivel = service.agendarRotina(HORARIO.plusHours(1), 8010, 8001, "Avaliação").getId();
         assertEquals(302, enviar("POST", "/consultas.html/" + removivel + "/excluir", "").statusCode());
         assertTrue(enviar("GET", "/consultas.html", null).body().contains("Consulta excluída."));
         assertThrows(NaoEncontradoException.class, () -> service.buscar(removivel));

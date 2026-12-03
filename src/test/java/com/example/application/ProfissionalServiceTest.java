@@ -6,6 +6,7 @@ import com.example.application.model.*;
 import com.example.application.repository.*;
 import com.example.application.service.*;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,7 +22,7 @@ class ProfissionalServiceTest {
         referencias = new ReferenciasConsultaEmMemoria(repository);
         referencias.registrarPaciente(10);
         service = new ProfissionalService(repository, referencias, consultasRepository);
-        consultas = new ConsultaService(consultasRepository, referencias);
+        consultas = new ConsultaService(consultasRepository, referencias, new AgendaService(consultasRepository, List.of()));
     }
 
     private ProfissionalRequest dados(String nome, String registro, CategoriaProfissional categoria, String especialidade, String area) {

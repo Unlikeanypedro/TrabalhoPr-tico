@@ -7,6 +7,11 @@ import com.example.application.repository.ConsultaRepository;
 import com.example.application.repository.ReferenciasConsultaEmMemoria;
 import java.net.URI;
 import java.net.http.*;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -86,6 +91,31 @@ class ConsultaApiTest {
             mapper.readTree(resposta.body()).hasNonNull("mensagem"),
             resposta.body()
         );
+    }
+
+    @Test
+    void agendamentosConcorrentesDoPacienteRetornamCriacaoEConflito() throws Exception {
+        var inicio = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var primeira = executor.submit(() -> {
+                inicio.await();
+                return enviar("POST", "/consultas", ROTINA.replace("10:30:00", "10:30:00.123456001"));
+            });
+            var segunda = executor.submit(() -> {
+                inicio.await();
+                return enviar("POST", "/consultas", ROTINA.replace("901", "902")
+                    .replace("10:30:00", "10:30:00.123456999"));
+            });
+            inicio.countDown();
+            var respostaA = primeira.get(10, TimeUnit.SECONDS);
+            var respostaB = segunda.get(10, TimeUnit.SECONDS);
+
+            assertEquals(Set.of(201, 409), Set.copyOf(List.of(respostaA.statusCode(), respostaB.statusCode())));
+            var erro = respostaA.statusCode() == 409 ? respostaA : respostaB;
+            assertEquals("O paciente ou o profissional já possui atendimento nesse horário.",
+                mapper.readTree(erro.body()).get("mensagem").asString());
+            assertEquals(1, repository.listar().size());
+        }
     }
 
     @Test

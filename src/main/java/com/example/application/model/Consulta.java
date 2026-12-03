@@ -2,6 +2,7 @@ package com.example.application.model;
 
 import com.example.application.exception.ConflitoException;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 public abstract class Consulta {
 
@@ -25,7 +26,7 @@ public abstract class Consulta {
         );
         validarDados(dataHora, pacienteId, medico, motivo);
         this.id = id;
-        this.dataHora = dataHora;
+        this.dataHora = dataHora.truncatedTo(ChronoUnit.MICROS);
         this.pacienteId = pacienteId;
         this.medico = medico;
         this.motivo = motivo.strip();
@@ -60,7 +61,7 @@ public abstract class Consulta {
         );
         validarDados(dataHora, pacienteId, medico, motivo);
         validarMedico(medico);
-        this.dataHora = dataHora;
+        this.dataHora = dataHora.truncatedTo(ChronoUnit.MICROS);
         this.pacienteId = pacienteId;
         this.medico = medico;
         this.motivo = motivo.strip();

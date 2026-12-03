@@ -18,6 +18,10 @@ public enum SituacaoConsulta {
         return descricao;
     }
 
+    public boolean ocupaAgenda() {
+        return this == AGENDADA || this == CONFIRMADA || this == EM_ATENDIMENTO;
+    }
+
     public boolean permiteTransicaoPara(SituacaoConsulta destino) {
         if (destino == null) return false;
         return switch (this) {

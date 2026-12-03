@@ -5,8 +5,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.example.application.exception.*;
 import com.example.application.model.*;
 import com.example.application.repository.*;
+import com.example.application.service.AgendaCirurgica;
+import com.example.application.service.AgendaService;
 import com.example.application.service.ConsultaService;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -33,10 +36,8 @@ class ConsultaServiceTest {
         referencias.registrarPaciente(20);
         referencias.registrarMedico(new MedicoConsulta(1, null));
         referencias.registrarMedico(new MedicoConsulta(2, "Cardiologia"));
-        service = new ConsultaService(
-            new ConsultaRepositoryEmMemoria(),
-            referencias
-        );
+        var repository = new ConsultaRepositoryEmMemoria();
+        service = new ConsultaService(repository, referencias, new AgendaService(repository, List.of()));
     }
 
     @Test
@@ -117,10 +118,8 @@ class ConsultaServiceTest {
     @Test
     void cadastroLocalComecaVazioENaoInventaVinculos() {
         var cadastro = new ReferenciasConsultaEmMemoria();
-        var isolado = new ConsultaService(
-            new ConsultaRepositoryEmMemoria(),
-            cadastro
-        );
+        var repository = new ConsultaRepositoryEmMemoria();
+        var isolado = new ConsultaService(repository, cadastro, new AgendaService(repository, List.of()));
         assertFalse(cadastro.pacienteExiste(10));
         assertTrue(cadastro.buscarMedico(1).isEmpty());
         assertThrows(NaoEncontradoException.class, () ->
@@ -370,6 +369,68 @@ class ConsultaServiceTest {
         );
         assertThrows(NaoEncontradoException.class, () -> service.excluir(99));
         assertThrows(IllegalArgumentException.class, () -> service.buscar(0));
+    }
+
+    @Test
+    void impedeConflitosPorPacienteOuProfissionalMesmoEntreModalidades() {
+        var rotina = service.agendarRotina(HORARIO, 10, 1, "Avaliação");
+        assertThrows(AtendimentoIndisponivelException.class, () ->
+            service.agendarEspecializada(HORARIO, 10, 2, "Retorno", "Cardiologia"));
+        service.alterarSituacao(rotina.getId(), SituacaoConsulta.CONFIRMADA);
+        assertThrows(AtendimentoIndisponivelException.class, () ->
+            service.registrarEmergencia(HORARIO, 20, 1, "Dor", PrioridadeAtendimento.ALTA));
+        service.alterarSituacao(rotina.getId(), SituacaoConsulta.EM_ATENDIMENTO);
+        assertThrows(AtendimentoIndisponivelException.class, () ->
+            service.agendarRotina(HORARIO, 10, 2, "Avaliação"));
+
+        var outra = service.agendarRotina(HORARIO, 20, 2, "Avaliação");
+        service.alterarSituacao(outra.getId(), SituacaoConsulta.NAO_COMPARECEU);
+        service.agendarRotina(HORARIO, 20, 2, "Retorno");
+        service.alterarSituacao(rotina.getId(), SituacaoConsulta.CONCLUIDA);
+        var novo = service.agendarRotina(HORARIO, 10, 1, "Retorno");
+        service.alterarSituacao(novo.getId(), SituacaoConsulta.CANCELADA);
+        assertNotEquals(novo.getId(), service.agendarRotina(HORARIO, 10, 1, "Retorno").getId());
+    }
+
+    @Test
+    void reagendamentoIgnoraPropriaConsultaEPreservaDadosSeHorarioOcupado() {
+        var consulta = service.agendarRotina(HORARIO, 10, 1, "Avaliação");
+        var ocupada = service.agendarRotina(HORARIO.plusHours(1), 20, 2, "Retorno");
+        var editada = service.atualizar(consulta.getId(), HORARIO, 10, 1, "Motivo atualizado");
+        assertEquals(consulta.getId(), editada.getId());
+
+        assertThrows(AtendimentoIndisponivelException.class, () ->
+            service.atualizar(consulta.getId(), ocupada.getDataHora(), 20, 1, "Conflito de paciente"));
+        assertThrows(AtendimentoIndisponivelException.class, () ->
+            service.atualizar(consulta.getId(), ocupada.getDataHora(), 10, 2, "Conflito de profissional"));
+        assertEquals(HORARIO, service.buscar(consulta.getId()).getDataHora());
+        assertEquals("Motivo atualizado", service.buscar(consulta.getId()).getMotivo());
+
+        service.alterarSituacao(ocupada.getId(), SituacaoConsulta.CANCELADA);
+        assertEquals(ocupada.getDataHora(),
+            service.atualizar(consulta.getId(), ocupada.getDataHora(), 20, 2, "Novo horário").getDataHora());
+        assertDoesNotThrow(() -> service.agendarRotina(HORARIO, 10, 1, "Horário liberado"));
+    }
+
+    @Test
+    void verificaConsultasECirurgiasNosDoisSentidosComFimExclusivo() {
+        var repository = new ConsultaRepositoryEmMemoria();
+        var fim = HORARIO.plusHours(1);
+        AgendaCirurgica cirurgias = (paciente, profissional, horario) ->
+            (paciente == 10 || profissional == 1) && !horario.isBefore(HORARIO) && horario.isBefore(fim);
+        var agenda = new AgendaService(repository, List.of(cirurgias));
+        var consultas = new ConsultaService(repository, referencias, agenda);
+
+        assertThrows(AtendimentoIndisponivelException.class, () -> consultas.agendarRotina(HORARIO, 10, 2, "Avaliação"));
+        assertThrows(AtendimentoIndisponivelException.class, () -> consultas.agendarRotina(HORARIO.plusMinutes(30), 20, 1, "Avaliação"));
+        consultas.agendarRotina(fim, 10, 1, "Avaliação");
+
+        assertThrows(AtendimentoIndisponivelException.class, () ->
+            agenda.reservarCirurgia(10, 2, fim, fim.plusHours(1), () -> fail("Não deveria gravar a cirurgia")));
+        assertThrows(AtendimentoIndisponivelException.class, () ->
+            agenda.reservarCirurgia(20, 1, fim.minusMinutes(1), fim.plusMinutes(1), () -> fail("Não deveria gravar a cirurgia")));
+        int reserva = agenda.reservarCirurgia(10, 1, HORARIO, fim, () -> 42);
+        assertEquals(42, reserva);
     }
 
     @Test

@@ -12,8 +12,11 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class ConsultaRepositoryJdbc implements ConsultaRepository {
@@ -37,6 +40,22 @@ public class ConsultaRepositoryJdbc implements ConsultaRepository {
     @Override
     public List<Consulta> listar() {
         return jdbc.query(SELECIONAR, (linha, numero) -> restaurar(linha));
+    }
+
+    @Override
+    public List<Consulta> listarNoHorario(LocalDateTime inicio, LocalDateTime fim) {
+        if (fim == null) {
+            return jdbc.query(SELECIONAR + " WHERE data_hora = ?", (linha, numero) -> restaurar(linha), inicio);
+        }
+        return jdbc.query(SELECIONAR + " WHERE data_hora >= ? AND data_hora < ?",
+            (linha, numero) -> restaurar(linha), inicio, fim);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public <T> T comAgendaBloqueada(Supplier<T> operacao) {
+        jdbc.queryForObject("SELECT id FROM sprint3_controle_agenda WHERE id = 1 FOR UPDATE", Integer.class);
+        return operacao.get();
     }
 
     @Override
