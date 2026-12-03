@@ -18,3 +18,8 @@ O cadastro de procedimentos já realizados continua sendo histórico. O vínculo
 A ordenação padrão é `ordem=data-asc`, por data e horário. Com `ordem=prioridade-desc`, as emergências aparecem em ordem Crítica, Alta, Moderada e Baixa, seguidas das demais consultas. Os empates de prioridade são resolvidos por data e horário e, depois, por ID. Use `tipo=EMERGENCIA` para listar somente emergências.
 
 A tela usa a mesma API para atualizar a lista, criar, editar e excluir consultas, registrar observações e alterar a situação. Para as demais opções da tela, a API aceita `data-desc`, `profissional-asc`, `profissional-desc`, `tipo-asc` e `tipo-desc`. Os controles de paginação mantêm os filtros da listagem.
+
+## Dados para histórico e indicadores
+
+- Para o histórico de consultas de um paciente, use `GET /consultas?pacienteId=ID&situacao=CONCLUIDA`. A resposta inclui motivo, observações, modalidade, profissional e data agendada.
+- Para os indicadores de consultas, use `situacao=CONCLUIDA` e agrupe por `tipo` ou `medicoId`. Para um período, filtre `dataHora` no consumidor ou consulte cada dia com `data`. `dataHora` representa a hora agendada. O modelo ainda precisa de um campo próprio caso o indicador deva usar a data efetiva da realização.
