@@ -214,7 +214,6 @@ tbody tr:hover {
 }
 
 @media (max-width: 800px) {
-<<<<<<< HEAD
     #menu-principal {
         width: 100%;
     }
@@ -227,20 +226,6 @@ tbody tr:hover {
     #conteudo {
         padding: 12px;
     }
-=======
-  #menu-principal {
-    width: 100%;
-  }
-
-  .titulo-pagina {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  #conteudo {
-    padding: 12px;
-  }
->>>>>>> 454d1aebca85de24bd17523d9b12a27ae9dbb328
 }
 
 td button,
