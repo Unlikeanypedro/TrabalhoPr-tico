@@ -11,5 +11,6 @@ public class PaginasHospitalConfig implements WebMvcConfigurer {
         registry.addViewController("/").setViewName("index");
         registry.addViewController("/index.html").setViewName("index");
         registry.addViewController("/profissionais.html").setViewName("profissionais");
+        registry.addViewController("/pacientes.html").setViewName("pacientes");
     }
 }
