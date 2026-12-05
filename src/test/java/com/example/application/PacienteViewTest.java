@@ -58,7 +58,7 @@ class PacienteViewTest {
     void menuECssSaoServidos() throws Exception {
         var painel = enviar("/index.html");
         assertEquals(200, painel.statusCode());
-        assertTrue(painel.body().contains("href=\"pacientes.html\""));
+        assertTrue(painel.body().contains("href=\"/pacientes.html\""));
         assertEquals(200, enviar("/css/style.css").statusCode());
         assertEquals(200, enviar("/").statusCode());
     }

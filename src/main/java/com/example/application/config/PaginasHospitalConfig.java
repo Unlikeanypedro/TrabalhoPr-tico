@@ -8,8 +8,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class PaginasHospitalConfig implements WebMvcConfigurer {
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        registry.addViewController("/").setViewName("index");
-        registry.addViewController("/index.html").setViewName("index");
         registry.addViewController("/profissionais.html").setViewName("profissionais");
         registry.addViewController("/pacientes.html").setViewName("pacientes");
     }

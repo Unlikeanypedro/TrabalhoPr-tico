@@ -285,6 +285,66 @@ button:disabled {
     margin-bottom: 4px;
 }
 
+.cartoes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.cartao {
+    padding: 14px 16px;
+    background: #fff;
+    border: 1px solid var(--borda);
+}
+
+.cartao strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--azul);
+}
+
+.cartao span {
+    font-size: 0.85rem;
+    color: var(--texto-suave);
+}
+
+.acoes-historico {
+    margin-top: 12px;
+}
+
+@media print {
+    .cabecalho,
+    .caminho,
+    .no-print,
+    #formulario-historico,
+    .acoes-historico {
+        display: none !important;
+    }
+
+    body {
+        background: #fff;
+    }
+
+    #conteudo {
+        padding: 0;
+    }
+
+    .painel {
+        border: 0;
+        padding: 0 0 12px;
+        break-inside: avoid;
+    }
+
+    th,
+    td {
+        font-size: 0.8rem;
+        white-space: normal;
+    }
+}
+
 .situacao-disponivel {
     color: #1e6b3a;
     font-weight: 600;

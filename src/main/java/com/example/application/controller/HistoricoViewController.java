@@ -10,13 +10,19 @@ import com.example.application.service.ConsultaService;
 import com.example.application.service.InternacaoService;
 import com.example.application.service.PacienteService;
 import com.example.application.service.ProfissionalService;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +33,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Controller
 @RequestMapping("/historico.html")
 public class HistoricoViewController {
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DIA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final PacienteService pacientes;
     private final ConsultaService consultas;
@@ -42,7 +50,11 @@ public class HistoricoViewController {
     }
 
     @GetMapping
-    public String historico(@RequestParam(required = false) Long pacienteId, Model model) {
+    public String historico(@RequestParam(required = false) Long pacienteId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
+            Model model) {
+        validarPeriodo(inicio, fim);
         model.addAttribute("pacientes", pacientes.listar());
         model.addAttribute("pacienteId", pacienteId);
         model.addAttribute("pacienteSelecionado", null);
@@ -50,13 +62,17 @@ public class HistoricoViewController {
         model.addAttribute("internacoes", List.of());
         model.addAttribute("informacoes", List.of());
         model.addAttribute("nomesProfissionais", Map.of());
+        model.addAttribute("filtroInicio", inicio);
+        model.addAttribute("filtroFim", fim);
         if (pacienteId == null) {
             return "historico";
         }
 
         Paciente paciente = buscarPaciente(pacienteId);
-        List<Consulta> consultasDoPaciente = pacientes.listarConsultas(pacienteId);
-        List<Internacao> internacoesDoPaciente = internacoes.listar(pacienteId, null, null, null);
+        List<Consulta> consultasDoPaciente = filtrarConsultas(
+            pacientes.listarConsultas(pacienteId), inicio, fim);
+        List<Internacao> internacoesDoPaciente = filtrarInternacoes(
+            internacoes.listar(pacienteId, null, null, null), inicio, fim);
 
         model.addAttribute("pacienteSelecionado", paciente);
         model.addAttribute("cpfFormatado", formatarCpf(paciente.getCpf()));
@@ -67,6 +83,103 @@ public class HistoricoViewController {
         model.addAttribute("informacoes", montarInformacoes(consultasDoPaciente, internacoesDoPaciente));
         model.addAttribute("nomesProfissionais", nomesDosProfissionais());
         return "historico";
+    }
+
+    @GetMapping("/csv")
+    public ResponseEntity<byte[]> exportarCsv(@RequestParam(required = false) Long pacienteId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim) {
+        if (pacienteId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Selecione um paciente para exportar o histórico.");
+        }
+        validarPeriodo(inicio, fim);
+        Paciente paciente = buscarPaciente(pacienteId);
+        Map<Long, String> nomes = nomesDosProfissionais();
+        List<Consulta> consultasDoPaciente = filtrarConsultas(
+            pacientes.listarConsultas(pacienteId), inicio, fim);
+        List<Internacao> internacoesDoPaciente = filtrarInternacoes(
+            internacoes.listar(pacienteId, null, null, null), inicio, fim);
+
+        StringBuilder csv = new StringBuilder("\uFEFF");
+        linha(csv, "Paciente", paciente.getNome());
+        linha(csv, "CPF", formatarCpf(paciente.getCpf()));
+        linha(csv, "Período", periodo(inicio, fim));
+        csv.append('\n');
+        linha(csv, "Tipo", "Data", "Profissional", "Descrição", "Observações");
+        for (Consulta consulta : consultasDoPaciente) {
+            linha(csv, "Consulta", consulta.getDataHora().format(DIA_HORA),
+                nomes.getOrDefault(consulta.getMedico().id(), "Profissional #" + consulta.getMedico().id()),
+                consulta.getTipo().getDescricao() + ": " + consulta.getMotivo(),
+                consulta.getObservacoes());
+        }
+        for (Internacao internacao : internacoesDoPaciente) {
+            String quarto = internacao.getHistoricoQuartos().isEmpty() ? "—"
+                : String.valueOf(internacao.getHistoricoQuartos()
+                    .get(internacao.getHistoricoQuartos().size() - 1).getNumeroQuarto());
+            String descricao = "Internação no quarto " + quarto
+                + (internacao.getDataEfetivaAlta() == null ? " (ativa)"
+                    : " (alta em " + internacao.getDataEfetivaAlta().format(DIA) + ")");
+            linha(csv, "Internação", internacao.getDataEntrada().format(DIA),
+                nomes.getOrDefault(internacao.getProfissionalId(),
+                    "Profissional #" + internacao.getProfissionalId()),
+                descricao, internacao.getObservacoes());
+        }
+
+        byte[] corpo = csv.toString().getBytes(StandardCharsets.UTF_8);
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION,
+                "attachment; filename=\"historico-" + pacienteId + ".csv\"")
+            .header(HttpHeaders.CACHE_CONTROL, "no-store")
+            .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+            .body(corpo);
+    }
+
+    private static void validarPeriodo(LocalDate inicio, LocalDate fim) {
+        if (inicio != null && fim != null && inicio.isAfter(fim)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "A data inicial não pode ser posterior à data final.");
+        }
+    }
+
+    private static List<Consulta> filtrarConsultas(List<Consulta> consultas, LocalDate inicio, LocalDate fim) {
+        return consultas.stream()
+            .filter(consulta -> inicio == null || !consulta.getDataHora().toLocalDate().isBefore(inicio))
+            .filter(consulta -> fim == null || !consulta.getDataHora().toLocalDate().isAfter(fim))
+            .toList();
+    }
+
+    private static List<Internacao> filtrarInternacoes(List<Internacao> internacoes,
+            LocalDate inicio, LocalDate fim) {
+        return internacoes.stream()
+            .filter(internacao -> fim == null || !internacao.getDataEntrada().isAfter(fim))
+            .filter(internacao -> inicio == null || internacao.getDataEfetivaAlta() == null
+                || !internacao.getDataEfetivaAlta().isBefore(inicio))
+            .toList();
+    }
+
+    private static String periodo(LocalDate inicio, LocalDate fim) {
+        if (inicio == null && fim == null) return "Todo o histórico";
+        if (inicio == null) return "Até " + fim.format(DIA);
+        if (fim == null) return "A partir de " + inicio.format(DIA);
+        return inicio.format(DIA) + " a " + fim.format(DIA);
+    }
+
+    private static void linha(StringBuilder csv, String... campos) {
+        for (int i = 0; i < campos.length; i++) {
+            if (i > 0) csv.append(';');
+            csv.append(escrever(campos[i]));
+        }
+        csv.append('\n');
+    }
+
+    private static String escrever(String valor) {
+        if (valor == null) return "";
+        String texto = valor.replace("\r\n", " ").replace("\n", " ");
+        if (texto.contains(";") || texto.contains("\"")) {
+            return "\"" + texto.replace("\"", "\"\"") + "\"";
+        }
+        return texto;
     }
 
     private Paciente buscarPaciente(long id) {

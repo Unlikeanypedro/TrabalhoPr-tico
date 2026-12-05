@@ -16,6 +16,7 @@
           <a th:href="@{/profissionais.html}">Profissionais</a>
           <a th:href="@{/consultas.html}">Consultas</a>
           <a th:href="@{/internacoes.html}">Internações</a>
+          <a th:href="@{/cirurgias.html}">Cirurgias</a>
           <a th:href="@{/quartos.html}">Quartos</a>
           <a th:href="@{/historico.html}" class="ativo">Histórico médico</a>
         </nav>
@@ -38,11 +39,25 @@
                       th:text="${p.nome == null || p.nome.isBlank() ? 'Paciente #' + p.id : p.nome}"></option>
             </select>
           </label>
+          <label for="filtro-inicio">A partir de
+            <input type="date" id="filtro-inicio" name="inicio" th:value="${filtroInicio}" />
+          </label>
+          <label for="filtro-fim">Até
+            <input type="date" id="filtro-fim" name="fim" th:value="${filtroFim}" />
+          </label>
           <div class="botoes">
             <button type="submit" id="botao-consultar">Consultar histórico</button>
             <a class="botao secundario" id="botao-limpar" th:href="@{/historico.html}">Limpar</a>
           </div>
         </form>
+        <div class="botoes acoes-historico no-print" th:if="${pacienteSelecionado != null}">
+          <button type="button" class="secundario" id="botao-imprimir" onclick="window.print()">Imprimir</button>
+          <a class="botao secundario" id="botao-exportar"
+             th:href="@{/historico.html/csv(pacienteId=${pacienteId},inicio=${filtroInicio},fim=${filtroFim})}">Exportar CSV</a>
+        </div>
+        <p class="resumo" id="resumo-periodo" th:if="${pacienteSelecionado != null and (filtroInicio != null or filtroFim != null)}"
+          th:text="${'Período: ' + (filtroInicio != null ? #temporals.format(filtroInicio, 'dd/MM/yyyy') : 'início')
+            + ' a ' + (filtroFim != null ? #temporals.format(filtroFim, 'dd/MM/yyyy') : 'hoje')}"></p>
         <p class="resumo" th:if="${#lists.isEmpty(pacientes)}">
           Nenhum paciente cadastrado. Cadastre em <a th:href="@{/pacientes.html}">Pacientes</a>.
         </p>

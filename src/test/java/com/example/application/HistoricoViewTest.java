@@ -125,4 +125,43 @@ class HistoricoViewTest {
     void pacienteInexistenteRetorna404() throws Exception {
         assertEquals(404, enviar("/historico.html?pacienteId=999999").statusCode());
     }
+
+    @Test
+    void filtraPorPeriodoEExportaCsv() throws Exception {
+        long pacienteId = 940003;
+        cadastrarPaciente(pacienteId, "Paciente Periodo", "94000394000");
+        profissionais.salvar(new MedicoEspecialista(940103, "Dr. Periodo", "CRM-940103",
+            "31977777777", "periodo@exemplo.com", "Ortopedia"));
+        consultas.salvar(Consulta.restaurar(consultas.proximoId(),
+            LocalDateTime.of(2026, 1, 15, 9, 0), pacienteId,
+            new MedicoConsulta(940103, "Ortopedia"), "Consulta antiga", TipoConsulta.ESPECIALIZADA,
+            "Ortopedia", null, SituacaoConsulta.CONCLUIDA, "Observação antiga"));
+        consultas.salvar(Consulta.restaurar(consultas.proximoId(),
+            LocalDateTime.of(2026, 5, 20, 10, 0), pacienteId,
+            new MedicoConsulta(940103, "Ortopedia"), "Consulta recente", TipoConsulta.ESPECIALIZADA,
+            "Ortopedia", null, SituacaoConsulta.CONCLUIDA, "Observação recente"));
+
+        var periodo = enviar("/historico.html?pacienteId=" + pacienteId
+            + "&inicio=2026-05-01&fim=2026-05-31");
+        assertEquals(200, periodo.statusCode());
+        assertTrue(periodo.body().contains("Consulta recente"));
+        assertFalse(periodo.body().contains("Consulta antiga"));
+        assertTrue(periodo.body().contains("id=\"botao-imprimir\""));
+        assertTrue(periodo.body().contains("id=\"botao-exportar\""));
+
+        var csv = enviar("/historico.html/csv?pacienteId=" + pacienteId
+            + "&inicio=2026-05-01&fim=2026-05-31");
+        assertEquals(200, csv.statusCode());
+        assertTrue(csv.headers().firstValue("Content-Type").orElseThrow().contains("text/csv"));
+        assertTrue(csv.headers().firstValue("Content-Disposition").orElseThrow()
+            .contains("historico-" + pacienteId + ".csv"));
+        String conteudo = csv.body();
+        assertTrue(conteudo.contains("Paciente Periodo"));
+        assertTrue(conteudo.contains("Consulta recente"));
+        assertFalse(conteudo.contains("Consulta antiga"));
+
+        assertEquals(400, enviar("/historico.html?pacienteId=" + pacienteId
+            + "&inicio=2026-06-01&fim=2026-05-01").statusCode());
+        assertEquals(400, enviar("/historico.html/csv").statusCode());
+    }
 }
