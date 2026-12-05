@@ -5,6 +5,7 @@ import com.example.application.exception.NaoEncontradoException;
 import com.example.application.model.Consulta;
 import com.example.application.model.Paciente;
 import com.example.application.repository.ConsultaRepository;
+import com.example.application.repository.InternacaoRepository;
 import com.example.application.repository.PacienteRepository;
 import java.util.Comparator;
 import java.util.List;
@@ -28,10 +29,13 @@ public class PacienteService {
 
     private final PacienteRepository repository;
     private final ConsultaRepository consultas;
+    private final InternacaoRepository internacoes;
 
-    public PacienteService(PacienteRepository repository, ConsultaRepository consultas) {
+    public PacienteService(PacienteRepository repository, ConsultaRepository consultas,
+            InternacaoRepository internacoes) {
         this.repository = repository;
         this.consultas = consultas;
+        this.internacoes = internacoes;
     }
 
     public List<Paciente> listar() {
@@ -90,7 +94,17 @@ public class PacienteService {
 
     public void excluir(long id) {
         buscar(id);
+        if (possuiVinculos(id)) {
+            throw new ConflitoException(
+                "Paciente com consultas ou internações registradas não pode ser excluído.");
+        }
         repository.excluir(id);
+    }
+
+    private boolean possuiVinculos(long id) {
+        return consultas.listar().stream().anyMatch(consulta -> consulta.getPacienteId() == id)
+            || internacoes.listar().stream()
+                .anyMatch(internacao -> internacao.getPacienteId() == id);
     }
 
     private void preparar(Paciente dados, long idAtual) {

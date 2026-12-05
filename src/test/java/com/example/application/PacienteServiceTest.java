@@ -9,11 +9,14 @@ import com.example.application.model.MedicoConsulta;
 import com.example.application.model.Paciente;
 import com.example.application.model.SituacaoConsulta;
 import com.example.application.model.TipoConsulta;
+import com.example.application.model.Internacao;
 import com.example.application.repository.ConsultaRepositoryEmMemoria;
+import com.example.application.repository.InternacaoRepositoryEmMemoria;
 import com.example.application.repository.PacienteRepositoryEmMemoria;
 import com.example.application.service.PacienteService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,13 +24,15 @@ class PacienteServiceTest {
 
     private PacienteRepositoryEmMemoria pacientes;
     private ConsultaRepositoryEmMemoria consultas;
+    private InternacaoRepositoryEmMemoria internacoes;
     private PacienteService service;
 
     @BeforeEach
     void preparar() {
         pacientes = new PacienteRepositoryEmMemoria();
         consultas = new ConsultaRepositoryEmMemoria();
-        service = new PacienteService(pacientes, consultas);
+        internacoes = new InternacaoRepositoryEmMemoria();
+        service = new PacienteService(pacientes, consultas, internacoes);
     }
 
     private Paciente paciente(String nome, String cpf, String cidade) {
@@ -126,6 +131,28 @@ class PacienteServiceTest {
             () -> service.cadastrar(paciente("Ana", "123", null)));
         assertThrows(IllegalArgumentException.class, () -> service.buscar(0));
         assertThrows(NaoEncontradoException.class, () -> service.buscar(999));
+    }
+
+    @Test
+    void bloqueiaExclusaoDePacienteComConsultaOuInternacao() {
+        Paciente comConsulta = service.cadastrar(paciente("Ana", null, null));
+        consultas.salvar(Consulta.restaurar(1, LocalDateTime.of(2026, 11, 20, 10, 0),
+            comConsulta.getId(), new MedicoConsulta(1, null), "Retorno", TipoConsulta.ROTINA,
+            null, null, SituacaoConsulta.CONCLUIDA, ""));
+
+        assertThrows(ConflitoException.class, () -> service.excluir(comConsulta.getId()));
+        assertEquals("Ana", service.buscar(comConsulta.getId()).getNome());
+
+        Paciente comInternacao = service.cadastrar(paciente("Carlos", null, null));
+        internacoes.salvar(Internacao.restaurar(1, comInternacao.getId(), 2, 3,
+            LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 20), null, "", List.of()));
+
+        assertThrows(ConflitoException.class, () -> service.excluir(comInternacao.getId()));
+        assertEquals("Carlos", service.buscar(comInternacao.getId()).getNome());
+
+        Paciente semVinculos = service.cadastrar(paciente("Bruno", null, null));
+        service.excluir(semVinculos.getId());
+        assertThrows(NaoEncontradoException.class, () -> service.buscar(semVinculos.getId()));
     }
 
     @Test
