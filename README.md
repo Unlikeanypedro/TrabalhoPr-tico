@@ -43,7 +43,7 @@ O banco fica em `./dados/hospital` (H2 em arquivo). Na primeira execução, quan
 
 | Tela | Caminho | O que faz |
 | --- | --- | --- |
-| Painel | `/index.html` | Indicadores (pacientes, consultas do dia, internações ativas, cirurgias, ocupação), próximas consultas e internações ativas |
+| Painel | `/index.html` | Resumo (pacientes, consultas do dia, internações ativas, cirurgias, ocupação), indicadores por período, próximas consultas e internações ativas |
 | Pacientes | `/pacientes.html` | Cadastro, edição, exclusão, filtros e histórico de consultas |
 | Profissionais | `/profissionais.html` | Cadastro por categoria, filtros e registros vinculados |
 | Consultas | `/consultas.html` | Agenda, filtros, criação/edição, atendimento, situação e observações |
@@ -62,6 +62,7 @@ O banco fica em `./dados/hospital` (H2 em arquivo). Na primeira execução, quan
 | Internações | `/internacoes` | `GET` (filtros e `ordem`, ver `docs/internacoes.md`), `GET /{id}`, `POST`, `PUT /{id}`, `PATCH /{id}/transferencia`, `PATCH /{id}/alta` |
 | Cirurgias | `/cirurgias` | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `PATCH /{id}/cancelar`, `PATCH /{id}/realizar` |
 | Quartos | `/quartos` | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` |
+| Indicadores | `/indicadores` | `GET` (período opcional com `inicio` e `fim`, ver `docs/indicadores.md`) |
 
 Erros da API retornam JSON `{"mensagem": "..."}` com status 400 (dados inválidos), 404 (recurso inexistente) ou 409 (conflito de regra de negócio, como horário ocupado ou exclusão com vínculos).
 
@@ -83,5 +84,6 @@ Os testes cobrem serviços, persistência JDBC, contratos HTTP e entrega/conteú
 - `docs/internacoes.md`
 - `docs/cirurgias.md`
 - `docs/historico.md`
+- `docs/indicadores.md`
 
 Os diagramas de classes e os cartões CRC do trabalho estão em `docs/`.

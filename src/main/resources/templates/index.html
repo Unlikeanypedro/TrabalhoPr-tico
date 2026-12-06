@@ -64,6 +64,73 @@
         </div>
       </section>
 
+      <section class="painel" id="indicadores">
+        <h2>Indicadores</h2>
+        <form id="formulario-indicadores" class="filtros" th:action="@{/index.html} + '#indicadores'" method="get">
+          <label for="indicador-inicio">De
+            <input type="date" id="indicador-inicio" name="inicio" th:value="${indicadorInicio}" />
+          </label>
+          <label for="indicador-fim">Até
+            <input type="date" id="indicador-fim" name="fim" th:value="${indicadorFim}" />
+          </label>
+          <div class="botoes">
+            <button type="submit" id="botao-indicadores">Atualizar indicadores</button>
+            <a class="botao secundario" id="botao-todo-periodo" th:href="@{/index.html} + '#indicadores'">Todo o período</a>
+          </div>
+        </form>
+        <p id="erro-indicadores" role="alert" th:if="${erroIndicadores}" th:text="${erroIndicadores}"></p>
+        <p class="resumo" id="periodo-indicadores"
+           th:text="${'Período: '
+             + (indicadores.inicio == null ? 'desde o primeiro registro' : 'de ' + #temporals.format(indicadores.inicio, 'dd/MM/yyyy'))
+             + (indicadores.fim == null ? ' até o último registro' : ' até ' + #temporals.format(indicadores.fim, 'dd/MM/yyyy'))}"></p>
+        <div class="cartoes">
+          <div class="cartao" id="indicador-consultas-realizadas">
+            <strong th:text="${indicadores.consultasRealizadas}"></strong>
+            <span>Consultas realizadas no período</span>
+          </div>
+          <div class="cartao" id="indicador-quartos-disponiveis">
+            <strong th:text="${indicadores.quartosDisponiveis}"></strong>
+            <span>Quartos disponíveis</span>
+          </div>
+          <div class="cartao" id="indicador-quartos-ocupados">
+            <strong th:text="${indicadores.quartosOcupados}"></strong>
+            <span>Quartos ocupados (sem vagas)</span>
+          </div>
+        </div>
+
+        <h3>Atendimentos por modalidade</h3>
+        <div class="tabela-rolavel">
+          <table id="tabela-modalidades">
+            <thead>
+              <tr><th>Modalidade</th><th>Atendimentos</th></tr>
+            </thead>
+            <tbody>
+              <tr th:each="item : ${indicadores.atendimentosPorModalidade}">
+                <td th:text="${item.key}"></td>
+                <td th:text="${item.value}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Atendimentos por profissional</h3>
+        <div class="tabela-rolavel" th:if="${!#lists.isEmpty(indicadores.atendimentosPorProfissional)}">
+          <table id="tabela-profissionais-indicadores">
+            <thead>
+              <tr><th>Profissional</th><th>Atendimentos</th></tr>
+            </thead>
+            <tbody>
+              <tr th:each="item : ${indicadores.atendimentosPorProfissional}">
+                <td th:text="${item.nome}"></td>
+                <td th:text="${item.quantidade}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p th:if="${#lists.isEmpty(indicadores.atendimentosPorProfissional)}">Nenhum atendimento no período.</p>
+        <p class="resumo">Atendimentos são as consultas e as cirurgias do período, sem contar as canceladas e as ausências.</p>
+      </section>
+
       <section class="painel">
         <h2>Próximas consultas</h2>
         <div class="tabela-rolavel" th:if="${!#lists.isEmpty(proximasConsultas)}">

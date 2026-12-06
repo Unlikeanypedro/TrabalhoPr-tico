@@ -1,6 +1,7 @@
 package com.example.application.controller;
 
 import com.example.application.dto.ConsultaResponse;
+import com.example.application.dto.IndicadoresResponse;
 import com.example.application.dto.InternacaoResponse;
 import com.example.application.model.Consulta;
 import com.example.application.model.Internacao;
@@ -8,6 +9,7 @@ import com.example.application.model.SituacaoConsulta;
 import com.example.application.model.SituacaoInternacao;
 import com.example.application.model.SituacaoCirurgia;
 import com.example.application.service.CirurgiaService;
+import com.example.application.service.IndicadorService;
 import com.example.application.service.ConsultaService;
 import com.example.application.service.InternacaoService;
 import com.example.application.service.PacienteService;
@@ -18,9 +20,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 public class PainelController {
@@ -30,20 +34,25 @@ public class PainelController {
     private final InternacaoService internacoes;
     private final QuartoService quartos;
     private final CirurgiaService cirurgias;
+    private final IndicadorService indicadores;
 
     public PainelController(PacienteService pacientes, ProfissionalService profissionais,
             ConsultaService consultas, InternacaoService internacoes, QuartoService quartos,
-            CirurgiaService cirurgias) {
+            CirurgiaService cirurgias, IndicadorService indicadores) {
         this.pacientes = pacientes;
         this.profissionais = profissionais;
         this.consultas = consultas;
         this.internacoes = internacoes;
         this.quartos = quartos;
         this.cirurgias = cirurgias;
+        this.indicadores = indicadores;
     }
 
     @GetMapping({"/", "/index.html"})
-    public String painel(Model model) {
+    public String painel(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
+            Model model) {
         LocalDate hoje = LocalDate.now();
         LocalDateTime agora = LocalDateTime.now();
 
@@ -78,7 +87,19 @@ public class PainelController {
         Map<Long, Integer> numerosQuartos = new TreeMap<>();
         todosOsQuartos.forEach(quarto -> numerosQuartos.put(quarto.getId(), quarto.getNumero()));
         model.addAttribute("numerosQuartos", numerosQuartos);
+        preencherIndicadores(model, inicio, fim);
         return "index";
+    }
+
+    private void preencherIndicadores(Model model, LocalDate inicio, LocalDate fim) {
+        model.addAttribute("indicadorInicio", inicio);
+        model.addAttribute("indicadorFim", fim);
+        try {
+            model.addAttribute("indicadores", IndicadoresResponse.de(indicadores, inicio, fim, nomesProfissionais()));
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("erroIndicadores", e.getMessage());
+            model.addAttribute("indicadores", IndicadoresResponse.de(indicadores, null, null, nomesProfissionais()));
+        }
     }
 
     private Map<Long, String> nomesPacientes() {
