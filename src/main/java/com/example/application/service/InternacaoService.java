@@ -3,10 +3,11 @@ package com.example.application.service;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.example.application.exception.ConflitoException;
+import com.example.application.exception.InternacaoSimultaneaException;
 import com.example.application.exception.NaoEncontradoException;
 import com.example.application.model.Internacao;
 import com.example.application.model.Quarto;
@@ -21,6 +22,19 @@ import com.example.application.repository.ProfissionalRepository;
  */
 @Service
 public class InternacaoService {
+    public static final String ORDEM_PADRAO = "entrada-desc";
+
+    private static final Comparator<Internacao> POR_ENTRADA =
+        Comparator.comparing(Internacao::getDataEntrada).thenComparingLong(Internacao::getId);
+    private static final Map<String, Comparator<Internacao>> ORDENACOES = Map.of(
+        "entrada-desc", POR_ENTRADA.reversed(),
+        "entrada-asc", POR_ENTRADA,
+        "alta-prevista", Comparator.comparing(Internacao::getDataPrevistaAlta)
+            .thenComparingLong(Internacao::getId),
+        "paciente", Comparator.comparingLong(Internacao::getPacienteId)
+            .thenComparing(POR_ENTRADA.reversed())
+    );
+
     private final InternacaoRepository repository;
     private final QuartoService quartoService;
     private final PacienteRepository pacientes;
@@ -45,7 +59,7 @@ public class InternacaoService {
             }
             validarProfissional(profissionalId);
             if (possuiInternacaoAtiva(pacienteId)) {
-                throw new ConflitoException("O paciente já possui uma internação ativa.");
+                throw new InternacaoSimultaneaException();
             }
             Quarto quarto = quartoService.registrarEntrada(quartoId, internacao.getId());
             internacao.registrarEstadia(quarto, dataEntrada);
@@ -56,13 +70,31 @@ public class InternacaoService {
 
     public List<Internacao> listar(Long pacienteId, Long profissionalId, Long quartoId,
             SituacaoInternacao situacao) {
-        Predicate<Internacao> filtro = i -> (pacienteId == null || i.getPacienteId() == pacienteId)
-            && (profissionalId == null || i.getProfissionalId() == profissionalId)
-            && (quartoId == null || i.getQuartoId() == quartoId)
-            && (situacao == null || i.getSituacao() == situacao);
-        Comparator<Internacao> ordem = Comparator.comparing((Internacao i) -> i.getDataEntrada())
-            .thenComparingLong(i -> i.getId()).reversed();
-        return consultar(filtro, ordem);
+        return listar(pacienteId, profissionalId, quartoId, situacao, null, null, ORDEM_PADRAO);
+    }
+
+    public List<Internacao> listar(Long pacienteId, Long profissionalId, Long quartoId,
+            SituacaoInternacao situacao, LocalDate entradaDesde, LocalDate entradaAte, String ordem) {
+        if (entradaDesde != null && entradaAte != null && entradaAte.isBefore(entradaDesde)) {
+            throw new IllegalArgumentException("O fim do período não pode ser anterior ao início.");
+        }
+        String ordenacao = ordem == null || ordem.isBlank() ? ORDEM_PADRAO : ordem;
+        if (!aceitaOrdenacao(ordenacao)) {
+            throw new IllegalArgumentException(
+                "Ordenação inválida. Use entrada-desc, entrada-asc, alta-prevista ou paciente.");
+        }
+        Predicate<Internacao> filtro = i -> true;
+        if (pacienteId != null) filtro = filtro.and(i -> i.getPacienteId() == pacienteId);
+        if (profissionalId != null) filtro = filtro.and(i -> i.getProfissionalId() == profissionalId);
+        if (quartoId != null) filtro = filtro.and(i -> i.getQuartoId() == quartoId);
+        if (situacao != null) filtro = filtro.and(i -> i.getSituacao() == situacao);
+        if (entradaDesde != null) filtro = filtro.and(i -> !i.getDataEntrada().isBefore(entradaDesde));
+        if (entradaAte != null) filtro = filtro.and(i -> !i.getDataEntrada().isAfter(entradaAte));
+        return consultar(filtro, ORDENACOES.get(ordenacao));
+    }
+
+    public static boolean aceitaOrdenacao(String ordem) {
+        return ordem != null && ORDENACOES.containsKey(ordem);
     }
 
     public List<Internacao> consultar(Predicate<Internacao> filtro, Comparator<Internacao> ordem) {

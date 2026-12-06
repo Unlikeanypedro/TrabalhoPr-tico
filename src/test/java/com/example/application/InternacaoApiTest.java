@@ -23,7 +23,8 @@ class InternacaoApiTest {
     private final LocalDate hoje = LocalDate.now();
 
     @BeforeEach void cadastrarReferencias() {
-        for (long id : new long[]{910001, 910002, 910010}) CadastrosInternacaoTeste.paciente(pacientes, id);
+        for (long id : new long[]{910001, 910002, 910010, 910021, 910022, 910023, 910024})
+            CadastrosInternacaoTeste.paciente(pacientes, id);
         for (long id : new long[]{7, 8}) CadastrosInternacaoTeste.profissional(profissionais, id);
     }
 
@@ -105,5 +106,46 @@ class InternacaoApiTest {
         assertEquals(200, tela.statusCode());
         assertTrue(tela.body().contains("action=\"/internacoes.html\""));
         assertFalse(tela.body().contains("th:"));
+    }
+
+    @Test void filtraPorPeriodoEOrdenaPelaApi() throws Exception {
+        long quarto = quartos.criar(6201, 6, 3).getId();
+        assertEquals(201, enviar("POST", "/internacoes",
+            internacao(910021, quarto, hoje.minusDays(8), hoje.plusDays(9))).statusCode());
+        assertEquals(201, enviar("POST", "/internacoes",
+            internacao(910022, quarto, hoje.minusDays(4), hoje.plusDays(1))).statusCode());
+        assertEquals(201, enviar("POST", "/internacoes",
+            internacao(910023, quarto, hoje.minusDays(1), hoje.plusDays(5))).statusCode());
+        String base = "/internacoes?quartoId=" + quarto;
+
+        String recentes = enviar("GET", base, null).body();
+        assertTrue(recentes.indexOf("910023") < recentes.indexOf("910022"));
+        assertTrue(recentes.indexOf("910022") < recentes.indexOf("910021"));
+
+        String porAlta = enviar("GET", base + "&ordem=alta-prevista", null).body();
+        assertTrue(porAlta.indexOf("910022") < porAlta.indexOf("910023"));
+        assertTrue(porAlta.indexOf("910023") < porAlta.indexOf("910021"));
+
+        String periodo = enviar("GET", base + "&entradaDesde=" + hoje.minusDays(8)
+            + "&entradaAte=" + hoje.minusDays(4) + "&ordem=entrada-asc", null).body();
+        assertTrue(periodo.indexOf("910021") < periodo.indexOf("910022"));
+        assertFalse(periodo.contains("910023"));
+
+        var ordemInvalida = enviar("GET", base + "&ordem=nome", null);
+        assertEquals(400, ordemInvalida.statusCode());
+        assertTrue(ordemInvalida.body().contains("Ordenação inválida"));
+        assertEquals(400, enviar("GET", base + "&entradaDesde=" + hoje + "&entradaAte=" + hoje.minusDays(1),
+            null).statusCode());
+        assertEquals(400, enviar("GET", base + "&entradaDesde=06/12/2026", null).statusCode());
+    }
+
+    @Test void segundaInternacaoAtivaDoPacienteRetorna409() throws Exception {
+        long a = quartos.criar(6202, 6, 2).getId();
+        long b = quartos.criar(6203, 6, 2).getId();
+        assertEquals(201, enviar("POST", "/internacoes", internacao(910024, a, hoje, hoje)).statusCode());
+        var repetida = enviar("POST", "/internacoes", internacao(910024, b, hoje, hoje));
+        assertEquals(409, repetida.statusCode());
+        assertTrue(repetida.body().contains("O paciente já possui uma internação ativa."));
+        assertEquals(0, quartos.buscar(b).ocupacaoAtual());
     }
 }

@@ -17,6 +17,7 @@
           <a th:href="@{/consultas.html}">Consultas</a>
           <a th:href="@{/cirurgias.html}">Cirurgias</a>
           <a th:href="@{/internacoes.html}" class="ativo">Internações</a>
+          <a th:href="@{/cirurgias.html}">Cirurgias</a>
           <a th:href="@{/quartos.html}">Quartos</a>
           <a th:href="@{/historico.html}">Histórico médico</a>
         </nav>
@@ -58,6 +59,9 @@
           </label>
           <label for="filtro-entrada">Entrada a partir de
             <input type="date" id="filtro-entrada" name="entradaDesde" th:value="${filtroEntrada}" />
+          </label>
+          <label for="filtro-entrada-ate">Entrada até
+            <input type="date" id="filtro-entrada-ate" name="entradaAte" th:value="${filtroEntradaAte}" />
           </label>
           <label for="filtro-ordem">Ordenar por
             <select id="filtro-ordem" name="ordem">
@@ -117,10 +121,10 @@
         </div>
         <nav class="paginacao" id="paginacao" aria-label="Paginação das internações">
           <a class="botao secundario" id="botao-anterior" th:if="${pagina > 0}"
-             th:href="@{/internacoes.html(pacienteId=${filtroPaciente},profissionalId=${filtroProfissional},quartoId=${filtroQuarto},situacao=${filtroSituacao},entradaDesde=${filtroEntrada},ordem=${ordem},pagina=${pagina - 1})}">Anterior</a>
+             th:href="@{/internacoes.html(pacienteId=${filtroPaciente},profissionalId=${filtroProfissional},quartoId=${filtroQuarto},situacao=${filtroSituacao},entradaDesde=${filtroEntrada},entradaAte=${filtroEntradaAte},ordem=${ordem},pagina=${pagina - 1})}">Anterior</a>
           <button type="button" class="secundario" th:if="${pagina == 0}" disabled>Anterior</button>
           <a class="botao secundario" id="botao-proximo" th:if="${pagina < ultimaPagina}"
-             th:href="@{/internacoes.html(pacienteId=${filtroPaciente},profissionalId=${filtroProfissional},quartoId=${filtroQuarto},situacao=${filtroSituacao},entradaDesde=${filtroEntrada},ordem=${ordem},pagina=${pagina + 1})}">Próximo</a>
+             th:href="@{/internacoes.html(pacienteId=${filtroPaciente},profissionalId=${filtroProfissional},quartoId=${filtroQuarto},situacao=${filtroSituacao},entradaDesde=${filtroEntrada},entradaAte=${filtroEntradaAte},ordem=${ordem},pagina=${pagina + 1})}">Próximo</a>
           <button type="button" class="secundario" th:if="${pagina == ultimaPagina}" disabled>Próximo</button>
         </nav>
       </section>

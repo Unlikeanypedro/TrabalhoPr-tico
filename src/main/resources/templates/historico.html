@@ -1,100 +1,133 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Histórico médico</title>
-    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" th:href="@{/css/style.css}" />
   </head>
   <body>
     <header class="cabecalho">
       <div class="cabecalho-interno">
-        <a class="marca" href="index.html">Sistema Hospitalar</a>
+        <a class="marca" th:href="@{/index.html}">Sistema Hospitalar</a>
         <nav id="menu-principal">
-          <a href="index.html">Painel</a>
-          <a href="pacientes.html">Pacientes</a>
-          <a href="profissionais.html">Profissionais</a>
-          <a href="consultas.html">Consultas</a>
-          <a href="cirurgias.html">Cirurgias</a>
-          <a href="internacoes.html">Internações</a>
-          <a href="quartos.html">Quartos</a>
-          <a href="historico.html" class="ativo">Histórico médico</a>
+          <a th:href="@{/index.html}">Painel</a>
+          <a th:href="@{/pacientes.html}">Pacientes</a>
+          <a th:href="@{/profissionais.html}">Profissionais</a>
+          <a th:href="@{/consultas.html}">Consultas</a>
+          <a th:href="@{/internacoes.html}">Internações</a>
+          <a th:href="@{/cirurgias.html}">Cirurgias</a>
+          <a th:href="@{/quartos.html}">Quartos</a>
+          <a th:href="@{/historico.html}" class="ativo">Histórico médico</a>
         </nav>
       </div>
     </header>
 
     <main id="conteudo">
-      <p class="caminho">Início > Histórico médico</p>
+      <p class="caminho">Início &gt; Histórico médico</p>
       <div class="titulo-pagina">
         <h1>Histórico médico</h1>
       </div>
 
       <section class="painel">
         <h2>Selecionar paciente</h2>
-        <form id="formulario-historico" class="filtros" action="#">
-          <label for="paciente"
-            >Paciente
-            <select id="paciente" name="paciente">
-              <option>Ana Beatriz Souza</option>
-              <option>Carlos Henrique Lima</option>
-              <option>Fernanda Oliveira Rocha</option>
-              <option>João Pedro Martins</option>
-              <option>Marina Duarte Alves</option>
+        <form id="formulario-historico" class="filtros" th:action="@{/historico.html}" method="get">
+          <label for="paciente">Paciente
+            <select id="paciente" name="pacienteId">
+              <option value="">Selecione</option>
+              <option th:each="p : ${pacientes}" th:value="${p.id}" th:selected="${p.id == pacienteId}"
+                      th:text="${p.nome == null || p.nome.isBlank() ? 'Paciente #' + p.id : p.nome}"></option>
             </select>
           </label>
+          <label for="filtro-inicio">A partir de
+            <input type="date" id="filtro-inicio" name="inicio" th:value="${filtroInicio}" />
+          </label>
+          <label for="filtro-fim">Até
+            <input type="date" id="filtro-fim" name="fim" th:value="${filtroFim}" />
+          </label>
           <div class="botoes">
-            <button type="button" id="botao-consultar">
-              Consultar histórico
-            </button>
+            <button type="submit" id="botao-consultar">Consultar histórico</button>
+            <a class="botao secundario" id="botao-limpar" th:href="@{/historico.html}">Limpar</a>
           </div>
         </form>
+        <div class="botoes acoes-historico no-print" th:if="${pacienteSelecionado != null}">
+          <button type="button" class="secundario" id="botao-imprimir" onclick="window.print()">Imprimir</button>
+          <a class="botao secundario" id="botao-exportar"
+             th:href="@{/historico.html/csv(pacienteId=${pacienteId},inicio=${filtroInicio},fim=${filtroFim})}">Exportar CSV</a>
+        </div>
+        <p class="resumo" id="resumo-periodo" th:if="${pacienteSelecionado != null and (filtroInicio != null or filtroFim != null)}"
+          th:text="${'Período: ' + (filtroInicio != null ? #temporals.format(filtroInicio, 'dd/MM/yyyy') : 'início')
+            + ' a ' + (filtroFim != null ? #temporals.format(filtroFim, 'dd/MM/yyyy') : 'hoje')}"></p>
+        <p class="resumo" th:if="${#lists.isEmpty(pacientes)}">
+          Nenhum paciente cadastrado. Cadastre em <a th:href="@{/pacientes.html}">Pacientes</a>.
+        </p>
       </section>
 
-      <section class="painel">
+      <p class="resumo" id="resumo-historico" th:if="${pacienteSelecionado == null}">
+        Selecione um paciente para ver o histórico médico.
+      </p>
+
+      <section class="painel" id="dados-paciente" th:if="${pacienteSelecionado != null}">
         <h2>Dados do paciente</h2>
-        <div class="dados-paciente" id="dados-paciente">
-          <p><strong>Nome:</strong> Ana Beatriz Souza</p>
-          <p><strong>CPF:</strong> 111.222.333-44</p>
-          <p><strong>Data de nascimento:</strong> 12/03/1990</p>
-          <p><strong>Telefone:</strong> (31) 99999-0001</p>
-          <p><strong>E-mail:</strong> ana@email.com</p>
-          <p><strong>Cidade:</strong> Belo Horizonte</p>
+        <div class="dados-paciente">
+          <p><strong>Nome:</strong> <span th:text="${pacienteSelecionado.nome}"></span></p>
+          <p><strong>CPF:</strong> <span th:text="${cpfFormatado != null ? cpfFormatado : '—'}"></span></p>
+          <p><strong>Data de nascimento:</strong>
+            <span th:text="${pacienteSelecionado.dataNascimento != null
+              ? #temporals.format(pacienteSelecionado.dataNascimento, 'dd/MM/yyyy') : '—'}"></span>
+          </p>
+          <p><strong>Telefone:</strong>
+            <span th:text="${pacienteSelecionado.telefone != null && !pacienteSelecionado.telefone.isBlank()
+              ? pacienteSelecionado.telefone : '—'}"></span>
+          </p>
+          <p><strong>E-mail:</strong>
+            <span th:text="${pacienteSelecionado.email != null && !pacienteSelecionado.email.isBlank()
+              ? pacienteSelecionado.email : '—'}"></span>
+          </p>
+          <p><strong>Endereço:</strong> <span th:text="${endereco != null ? endereco : '—'}"></span></p>
+          <p><strong>Cidade:</strong> <span th:text="${municipio != null ? municipio : '—'}"></span></p>
+          <p><strong>CEP:</strong>
+            <span th:text="${pacienteSelecionado.cep != null && !pacienteSelecionado.cep.isBlank()
+              ? pacienteSelecionado.cep : '—'}"></span>
+          </p>
         </div>
       </section>
 
-      <section class="painel">
-        <h2>Consultas realizadas</h2>
-        <div class="tabela-rolavel">
+      <section class="painel" th:if="${pacienteSelecionado != null}">
+        <h2>Consultas</h2>
+        <div class="tabela-rolavel" th:if="${!#lists.isEmpty(consultas)}">
           <table id="tabela-consultas">
             <thead>
               <tr>
                 <th>Data</th>
                 <th>Horário</th>
                 <th>Profissional</th>
+                <th>Tipo</th>
+                <th>Situação</th>
                 <th>Motivo</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>10/08/2026</td>
-                <td>08:30</td>
-                <td>Dra. Paula Reis (Cardiologia)</td>
-                <td>Check-up</td>
-              </tr>
-              <tr>
-                <td>02/09/2026</td>
-                <td>09:15</td>
-                <td>Dr. Rafael Costa (Ortopedia)</td>
-                <td>Retorno</td>
+              <tr th:each="c : ${consultas}">
+                <td th:text="${#temporals.format(c.dataHora, 'dd/MM/yyyy')}"></td>
+                <td th:text="${#temporals.format(c.dataHora, 'HH:mm')}"></td>
+                <td th:text="${nomesProfissionais[c.medicoId] ?: 'Profissional #' + c.medicoId}"></td>
+                <td th:text="${c.tipo.descricao}"></td>
+                <td>
+                  <span th:class="${c.situacao.name() == 'CANCELADA' || c.situacao.name() == 'NAO_COMPARECEU'
+                    ? 'situacao-ocupado' : 'situacao-disponivel'}" th:text="${c.situacao.descricao}"></span>
+                </td>
+                <td th:text="${c.motivo}"></td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p th:if="${#lists.isEmpty(consultas)}">Nenhuma consulta registrada para este paciente.</p>
       </section>
 
-      <section class="painel">
-        <h2>Internações realizadas</h2>
-        <div class="tabela-rolavel">
+      <section class="painel" th:if="${pacienteSelecionado != null}">
+        <h2>Internações</h2>
+        <div class="tabela-rolavel" th:if="${!#lists.isEmpty(internacoes)}">
           <table id="tabela-internacoes">
             <thead>
               <tr>
@@ -103,34 +136,33 @@
                 <th>Alta efetiva</th>
                 <th>Quarto</th>
                 <th>Profissional</th>
+                <th>Situação</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>20/05/2026</td>
-                <td>24/05/2026</td>
-                <td>24/05/2026</td>
-                <td>101</td>
-                <td>Dra. Paula Reis (Cardiologia)</td>
+              <tr th:each="i : ${internacoes}">
+                <td th:text="${#temporals.format(i.dataEntrada, 'dd/MM/yyyy')}"></td>
+                <td th:text="${#temporals.format(i.dataPrevistaAlta, 'dd/MM/yyyy')}"></td>
+                <td th:text="${i.dataEfetivaAlta != null ? #temporals.format(i.dataEfetivaAlta, 'dd/MM/yyyy') : '—'}"></td>
+                <td th:text="${i.numeroQuartoRegistrado != null ? i.numeroQuartoRegistrado : '—'}"></td>
+                <td th:text="${nomesProfissionais[i.profissionalId] ?: 'Profissional #' + i.profissionalId}"></td>
+                <td th:text="${i.situacao.descricao}"></td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p th:if="${#lists.isEmpty(internacoes)}">Nenhuma internação registrada para este paciente.</p>
       </section>
 
-      <section class="painel">
+      <section class="painel" th:if="${pacienteSelecionado != null}">
         <h2>Informações relevantes</h2>
-        <ul class="lista-informacoes" id="lista-informacoes">
-          <li>
-            <strong>10/08/2026</strong> — Exames de rotina solicitados durante a
-            consulta.
-          </li>
-          <li><strong>02/09/2026</strong> — Retorno recomendado em 30 dias.</li>
-          <li>
-            <strong>24/05/2026</strong> — Alta concedida após a evolução
-            clínica.
+        <ul class="lista-informacoes" id="lista-informacoes" th:if="${!#lists.isEmpty(informacoes)}">
+          <li th:each="info : ${informacoes}">
+            <strong th:text="${#temporals.format(info.data, 'dd/MM/yyyy')}"></strong> —
+            <span th:text="${info.texto}"></span>
           </li>
         </ul>
+        <p th:if="${#lists.isEmpty(informacoes)}">Nenhuma informação relevante registrada.</p>
       </section>
     </main>
   </body>

@@ -3,7 +3,6 @@ package com.example.application.controller;
 import static com.example.application.utils.InternacaoConstantes.TAMANHO_PAGINA;
 
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -44,9 +43,11 @@ public class InternacaoViewController {
             @RequestParam(required = false) Long quartoId,
             @RequestParam(required = false) SituacaoInternacao situacao,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate entradaDesde,
-            @RequestParam(defaultValue = "entrada-desc") String ordem,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate entradaAte,
+            @RequestParam(defaultValue = InternacaoService.ORDEM_PADRAO) String ordem,
             @RequestParam(defaultValue = "0") int pagina, Model model) {
-        Filtros filtros = new Filtros(pacienteId, profissionalId, quartoId, situacao, entradaDesde, ordem, pagina);
+        Filtros filtros = new Filtros(pacienteId, profissionalId, quartoId, situacao, entradaDesde, entradaAte,
+            ordem, pagina);
         return preencherPagina(model, new InternacaoForm(), novaAlta(null), filtros);
     }
 
@@ -133,24 +134,16 @@ public class InternacaoViewController {
     }
 
     private String preencherPagina(Model model, InternacaoForm formulario, AltaForm altaForm, Filtros filtros) {
-        String ordenacao = switch (filtros.ordem) {
-            case "entrada-asc", "alta-prevista", "paciente" -> filtros.ordem;
-            default -> "entrada-desc";
-        };
-        Comparator<Internacao> porEntrada = Comparator.comparing((Internacao i) -> i.getDataEntrada())
-            .thenComparingLong(i -> i.getId());
-        Comparator<Internacao> comparador = switch (ordenacao) {
-            case "entrada-asc" -> porEntrada;
-            case "alta-prevista" -> Comparator.comparing((Internacao i) -> i.getDataPrevistaAlta())
-                .thenComparingLong(i -> i.getId());
-            case "paciente" -> Comparator.comparingLong((Internacao i) -> i.getPacienteId())
-                .thenComparing(porEntrada.reversed());
-            default -> porEntrada.reversed();
-        };
-        var filtradas = service.listar(filtros.pacienteId, filtros.profissionalId, filtros.quartoId,
-                filtros.situacao).stream()
-            .filter(i -> filtros.entradaDesde == null || !i.getDataEntrada().isBefore(filtros.entradaDesde))
-            .sorted(comparador).toList();
+        String ordenacao = InternacaoService.aceitaOrdenacao(filtros.ordem)
+            ? filtros.ordem : InternacaoService.ORDEM_PADRAO;
+        List<Internacao> filtradas;
+        try {
+            filtradas = service.listar(filtros.pacienteId, filtros.profissionalId, filtros.quartoId,
+                filtros.situacao, filtros.entradaDesde, filtros.entradaAte, ordenacao);
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("erro", e.getMessage());
+            filtradas = List.of();
+        }
         int total = filtradas.size();
         int ultimaPagina = total == 0 ? 0 : (total - 1) / TAMANHO_PAGINA;
         int atual = Math.max(0, Math.min(filtros.pagina, ultimaPagina));
@@ -179,6 +172,7 @@ public class InternacaoViewController {
         model.addAttribute("filtroQuarto", filtros.quartoId);
         model.addAttribute("filtroSituacao", filtros.situacao);
         model.addAttribute("filtroEntrada", filtros.entradaDesde);
+        model.addAttribute("filtroEntradaAte", filtros.entradaAte);
         model.addAttribute("ordem", ordenacao);
         model.addAttribute("pagina", atual);
         model.addAttribute("ultimaPagina", ultimaPagina);
@@ -194,22 +188,24 @@ public class InternacaoViewController {
         private final Long quartoId;
         private final SituacaoInternacao situacao;
         private final LocalDate entradaDesde;
+        private final LocalDate entradaAte;
         private final String ordem;
         private final int pagina;
 
         private Filtros(Long pacienteId, Long profissionalId, Long quartoId, SituacaoInternacao situacao,
-                LocalDate entradaDesde, String ordem, int pagina) {
+                LocalDate entradaDesde, LocalDate entradaAte, String ordem, int pagina) {
             this.pacienteId = pacienteId;
             this.profissionalId = profissionalId;
             this.quartoId = quartoId;
             this.situacao = situacao;
             this.entradaDesde = entradaDesde;
+            this.entradaAte = entradaAte;
             this.ordem = ordem;
             this.pagina = pagina;
         }
 
         static Filtros vazios() {
-            return new Filtros(null, null, null, null, null, "entrada-desc", 0);
+            return new Filtros(null, null, null, null, null, null, InternacaoService.ORDEM_PADRAO, 0);
         }
     }
 }

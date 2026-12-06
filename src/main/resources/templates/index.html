@@ -1,90 +1,188 @@
 <!doctype html>
-<html lang="pt-BR">
-
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Quartos</title>
-  <link rel="stylesheet" href="css/style.css" />
-</head>
-
-<body>
-  <header class="cabecalho">
-    <div class="cabecalho-interno">
-      <a class="marca" href="index.html">Sistema Hospitalar</a>
-      <nav id="menu-principal">
-        <a href="index.html" class="ativo">Painel</a>
-        <a href="pacientes.html">Pacientes</a>
-        <a href="profissionais.html">Profissionais</a>
-        <a href="consultas.html">Consultas</a>
-        <a href="cirurgias.html">Cirurgias</a>
-        <a href="internacoes.html">Internações</a>
-        <a href="quartos.html">Quartos</a>
-        <a href="historico.html">Histórico médico</a>
-      </nav>
-    </div>
-  </header>
-
-  <main id="conteudo">
-    <p class="caminho">Início > Painel</p>
-    <div class="titulo-pagina">
-      <h1>Olá <span> @Username </span></h1>
-      <a class="botao" href="#novo-quarto">Nova consulta</a>
-    </div>
-    </section>
-
-    <section>
-      <p class="resumo" id="resumo-resultados">Suas consultas</p>
-      <div class="tabela-rolavel">
-        <table id="tabela-quartos">
-          <thead>
-            <tr>
-              <th>Número</th>
-              <th>Andar</th>
-              <th>Ocupação</th>
-              <th>Data e horário</th>
-              <th>Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>101</td>
-              <td>1º</td>
-              <td>2</td>
-              <td><span class="situacao-disponivel">13:20 - 20/10/2026</span></td>
-              <td>
-                <button type="button" class="secundario botao-editar">
-                  Editar
-                </button>
-                <button type="button" class="secundario botao-excluir">
-                  Cancelar
-                </button>
-              </td>
-            </tr>
-            <tr>
-          </tbody>
-        </table>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Painel</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}" />
+  </head>
+  <body>
+    <header class="cabecalho">
+      <div class="cabecalho-interno">
+        <a class="marca" th:href="@{/index.html}">Sistema Hospitalar</a>
+        <nav id="menu-principal">
+          <a th:href="@{/index.html}" class="ativo">Painel</a>
+          <a th:href="@{/pacientes.html}">Pacientes</a>
+          <a th:href="@{/profissionais.html}">Profissionais</a>
+          <a th:href="@{/consultas.html}">Consultas</a>
+          <a th:href="@{/internacoes.html}">Internações</a>
+          <a th:href="@{/cirurgias.html}">Cirurgias</a>
+          <a th:href="@{/quartos.html}">Quartos</a>
+          <a th:href="@{/historico.html}">Histórico médico</a>
+        </nav>
       </div>
-    </section>
+    </header>
 
-    <section class="painel">
-      <div class="tabela-servicos">  
-        <h2>Serviços</h2>
-        
+    <main id="conteudo">
+      <p class="caminho">Início &gt; Painel</p>
+      <div class="titulo-pagina">
+        <h1>Painel do hospital</h1>
         <div class="botoes">
-          <button type="button" >Filtrar</button>
-          <button type="button" href="index.html">Painel</button>
-          <button type="button" href="pacientes.html">Pacientes</button>
-          <button type="button" href="profissionais.html">Profissionais</button>
-          <button type="button" href="consultas.html">Consultas</button>
-          <button type="button" href="internacoes.html">Internações</button>
-          <button type="button" href="quartos.html">Quartos</button>
+          <a class="botao" th:href="@{/consultas.html/nova} + '#nova-consulta'">Nova consulta</a>
+          <a class="botao secundario" th:href="@{/pacientes.html} + '#novo-paciente'">Novo paciente</a>
         </div>
       </div>
+
+      <section class="cartoes" aria-label="Resumo do hospital">
+        <div class="cartao">
+          <strong th:text="${totalPacientes}"></strong>
+          <span>Pacientes cadastrados</span>
+        </div>
+        <div class="cartao">
+          <strong th:text="${totalProfissionais}"></strong>
+          <span>Profissionais</span>
+        </div>
+        <div class="cartao">
+          <strong th:text="${consultasHoje}"></strong>
+          <span>Consultas hoje</span>
+        </div>
+        <div class="cartao">
+          <strong th:text="${internacoesAtivas}"></strong>
+          <span>Internações ativas</span>
+        </div>
+        <div class="cartao">
+          <strong th:text="${cirurgiasAgendadas}"></strong>
+          <span>Cirurgias agendadas</span>
+        </div>
+        <div class="cartao">
+          <strong th:text="${quartosOcupados + '/' + totalQuartos}"></strong>
+          <span>Quartos com pacientes</span>
+        </div>
+        <div class="cartao">
+          <strong th:text="${taxaOcupacao + '%'}"></strong>
+          <span>Taxa de ocupação dos leitos</span>
+        </div>
       </section>
 
-    <button type="button" id="botao-filtrar" href="historico.html">Histórico médico</button>
-    
-  </main>
-</body>
+      <section class="painel" id="indicadores">
+        <h2>Indicadores</h2>
+        <form id="formulario-indicadores" class="filtros" th:action="@{/index.html} + '#indicadores'" method="get">
+          <label for="indicador-inicio">De
+            <input type="date" id="indicador-inicio" name="inicio" th:value="${indicadorInicio}" />
+          </label>
+          <label for="indicador-fim">Até
+            <input type="date" id="indicador-fim" name="fim" th:value="${indicadorFim}" />
+          </label>
+          <div class="botoes">
+            <button type="submit" id="botao-indicadores">Atualizar indicadores</button>
+            <a class="botao secundario" id="botao-todo-periodo" th:href="@{/index.html} + '#indicadores'">Todo o período</a>
+          </div>
+        </form>
+        <p id="erro-indicadores" role="alert" th:if="${erroIndicadores}" th:text="${erroIndicadores}"></p>
+        <p class="resumo" id="periodo-indicadores"
+           th:text="${'Período: '
+             + (indicadores.inicio == null ? 'desde o primeiro registro' : 'de ' + #temporals.format(indicadores.inicio, 'dd/MM/yyyy'))
+             + (indicadores.fim == null ? ' até o último registro' : ' até ' + #temporals.format(indicadores.fim, 'dd/MM/yyyy'))}"></p>
+        <div class="cartoes">
+          <div class="cartao" id="indicador-consultas-realizadas">
+            <strong th:text="${indicadores.consultasRealizadas}"></strong>
+            <span>Consultas realizadas no período</span>
+          </div>
+          <div class="cartao" id="indicador-quartos-disponiveis">
+            <strong th:text="${indicadores.quartosDisponiveis}"></strong>
+            <span>Quartos disponíveis</span>
+          </div>
+          <div class="cartao" id="indicador-quartos-ocupados">
+            <strong th:text="${indicadores.quartosOcupados}"></strong>
+            <span>Quartos ocupados (sem vagas)</span>
+          </div>
+        </div>
+
+        <h3>Atendimentos por modalidade</h3>
+        <div class="tabela-rolavel">
+          <table id="tabela-modalidades">
+            <thead>
+              <tr><th>Modalidade</th><th>Atendimentos</th></tr>
+            </thead>
+            <tbody>
+              <tr th:each="item : ${indicadores.atendimentosPorModalidade}">
+                <td th:text="${item.key}"></td>
+                <td th:text="${item.value}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Atendimentos por profissional</h3>
+        <div class="tabela-rolavel" th:if="${!#lists.isEmpty(indicadores.atendimentosPorProfissional)}">
+          <table id="tabela-profissionais-indicadores">
+            <thead>
+              <tr><th>Profissional</th><th>Atendimentos</th></tr>
+            </thead>
+            <tbody>
+              <tr th:each="item : ${indicadores.atendimentosPorProfissional}">
+                <td th:text="${item.nome}"></td>
+                <td th:text="${item.quantidade}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p th:if="${#lists.isEmpty(indicadores.atendimentosPorProfissional)}">Nenhum atendimento no período.</p>
+        <p class="resumo">Atendimentos são as consultas e as cirurgias do período, sem contar as canceladas e as ausências.</p>
+      </section>
+
+      <section class="painel">
+        <h2>Próximas consultas</h2>
+        <div class="tabela-rolavel" th:if="${!#lists.isEmpty(proximasConsultas)}">
+          <table id="tabela-consultas-painel">
+            <thead>
+              <tr><th>Data e horário</th><th>Paciente</th><th>Profissional</th><th>Tipo</th><th>Situação</th></tr>
+            </thead>
+            <tbody>
+              <tr th:each="c : ${proximasConsultas}">
+                <td th:text="${#temporals.format(c.dataHora, 'dd/MM/yyyy HH:mm')}"></td>
+                <td th:text="${nomesPacientes[c.pacienteId] ?: 'Paciente #' + c.pacienteId}"></td>
+                <td th:text="${nomesProfissionais[c.medicoId] ?: 'Profissional #' + c.medicoId}"></td>
+                <td th:text="${c.tipo.descricao}"></td>
+                <td th:text="${c.situacao.descricao}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p th:if="${#lists.isEmpty(proximasConsultas)}">Nenhuma consulta futura agendada.</p>
+      </section>
+
+      <section class="painel">
+        <h2>Internações ativas</h2>
+        <div class="tabela-rolavel" th:if="${!#lists.isEmpty(internacoes)}">
+          <table id="tabela-internacoes-painel">
+            <thead>
+              <tr><th>Paciente</th><th>Quarto</th><th>Entrada</th><th>Alta prevista</th><th>Profissional</th></tr>
+            </thead>
+            <tbody>
+              <tr th:each="i : ${internacoes}">
+                <td th:text="${nomesPacientes[i.pacienteId] ?: 'Paciente #' + i.pacienteId}"></td>
+                <td th:text="${i.numeroQuartoRegistrado != null ? i.numeroQuartoRegistrado : '—'}"></td>
+                <td th:text="${#temporals.format(i.dataEntrada, 'dd/MM/yyyy')}"></td>
+                <td th:text="${#temporals.format(i.dataPrevistaAlta, 'dd/MM/yyyy')}"></td>
+                <td th:text="${nomesProfissionais[i.profissionalId] ?: 'Profissional #' + i.profissionalId}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p th:if="${#lists.isEmpty(internacoes)}">Nenhuma internação ativa no momento.</p>
+      </section>
+
+      <section class="painel">
+        <h2>Acesso rápido</h2>
+        <div class="botoes">
+          <a class="botao secundario" th:href="@{/consultas.html}">Consultas</a>
+          <a class="botao secundario" th:href="@{/internacoes.html}">Internações</a>
+          <a class="botao secundario" th:href="@{/cirurgias.html}">Cirurgias</a>
+          <a class="botao secundario" th:href="@{/quartos.html}">Quartos</a>
+          <a class="botao secundario" th:href="@{/historico.html}">Histórico médico</a>
+        </div>
+      </section>
+    </main>
+  </body>
 </html>

@@ -93,6 +93,11 @@ public class CirurgiaService {
             .toList();
     }
 
+    public List<Cirurgia> listar(Long pacienteId, Long profissionalId, SituacaoCirurgia situacao,
+            LocalDate data) {
+        return listar(data, pacienteId, profissionalId, null, situacao);
+    }
+
     private void validarVinculos(long pacienteId, long profissionalId, long salaId, String areaCirurgica) {
         if (areaCirurgica == null || areaCirurgica.isBlank())
             throw new IllegalArgumentException("Área cirúrgica deve ser informada.");

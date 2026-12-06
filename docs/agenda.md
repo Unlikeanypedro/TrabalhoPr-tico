@@ -4,7 +4,7 @@ Consultas agendadas, confirmadas ou em atendimento ocupam a agenda do paciente e
 
 ## Integração com a agenda cirúrgica
 
-- O módulo cirúrgico fornece um bean `AgendaCirurgica`. O método `possuiConflito` consulta as reservas que ocupam o horário informado e pertencem ao paciente **ou** ao profissional. Ele lê a agenda cirúrgica a partir do mesmo banco e da mesma transação das consultas.
+- O módulo cirúrgico fornece o bean `AgendaCirurgicaRepositorio` (implementação de `AgendaCirurgica`). O método `possuiConflito` consulta as reservas que ocupam o horário informado e pertencem ao paciente **ou** ao profissional. Ele lê a agenda cirúrgica a partir do mesmo banco e da mesma transação das consultas.
 - A criação e o reagendamento de cirurgias passam por `AgendaService.reservarCirurgia(pacienteId, profissionalId, inicio, fim, salvarReserva)`. O serviço verifica as consultas no intervalo e chama `salvarReserva` dentro da mesma transação, com a agenda bloqueada. O módulo cirúrgico trata nesse fluxo a disponibilidade da sala, os choques entre cirurgias e a habilitação do profissional.
 - Alterações cirúrgicas que liberam horários passam por `AgendaService.alterar`. Em um reagendamento ou cancelamento, a leitura da reserva atual também fica dentro da operação bloqueada. O bloqueio é compartilhado entre as duas modalidades até o fim da transação. Se a operação já participa de uma transação, use o mesmo gerenciador e o isolamento `READ_COMMITTED`.
 - `AtendimentoIndisponivelException` representa um conflito de agenda de paciente ou profissional. A API de consultas responde com HTTP 409. O módulo cirúrgico pode aplicar o mesmo tratamento.

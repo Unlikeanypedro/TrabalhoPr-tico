@@ -17,6 +17,7 @@
           <a href="consultas.html">Consultas</a>
           <a href="cirurgias.html">Cirurgias</a>
           <a href="internacoes.html">Internações</a>
+          <a href="cirurgias.html">Cirurgias</a>
           <a href="quartos.html">Quartos</a>
           <a href="historico.html">Histórico médico</a>
         </nav>
@@ -30,6 +31,8 @@
         <a class="botao" href="#novo-paciente">Novo paciente</a>
       </div>
 
+      <p id="mensagem" role="status"></p>
+
       <section class="painel">
         <h2>Filtrar pacientes</h2>
         <form id="formulario-filtro" class="filtros" action="#">
@@ -38,7 +41,7 @@
             <input
               type="search"
               id="filtro-nome"
-              name="filtro-nome"
+              name="nome"
               placeholder="Nome ou parte do nome"
             />
           </label>
@@ -47,25 +50,25 @@
             <input
               type="text"
               id="filtro-cpf"
-              name="filtro-cpf"
+              name="cpf"
               placeholder="000.000.000-00"
             />
           </label>
           <label for="filtro-cidade"
             >Cidade
-            <input type="text" id="filtro-cidade" name="filtro-cidade" />
+            <input type="text" id="filtro-cidade" name="cidade" />
           </label>
           <label for="filtro-ordem"
             >Ordenar por
-            <select id="filtro-ordem" name="filtro-ordem">
-              <option>Nome (A–Z)</option>
-              <option>Nome (Z–A)</option>
-              <option>Cadastro mais recente</option>
+            <select id="filtro-ordem" name="ordem">
+              <option value="nome-asc">Nome (A–Z)</option>
+              <option value="nome-desc">Nome (Z–A)</option>
+              <option value="recentes">Cadastro mais recente</option>
             </select>
           </label>
           <div class="botoes">
-            <button type="button" id="botao-filtrar">Filtrar</button>
-            <button type="button" class="secundario" id="botao-limpar-filtros">
+            <button type="submit" id="botao-filtrar">Filtrar</button>
+            <button type="reset" class="secundario" id="botao-limpar-filtros">
               Limpar filtros
             </button>
           </div>
@@ -73,7 +76,7 @@
       </section>
 
       <section>
-        <p class="resumo" id="resumo-resultados">Exibindo 5 de 128 pacientes</p>
+        <p class="resumo" id="resumo-resultados">Carregando pacientes...</p>
         <div class="tabela-rolavel">
           <table id="tabela-pacientes">
             <thead>
@@ -86,118 +89,25 @@
                 <th>Ações</th>
               </tr>
             </thead>
-            <tbody>
-              <tr>
-                <td>Ana Beatriz Souza</td>
-                <td>111.222.333-44</td>
-                <td>12/03/1990</td>
-                <td>(31) 99999-0001</td>
-                <td>Belo Horizonte</td>
-                <td>
-                  <a class="botao secundario" href="historico.html"
-                    >Histórico</a
-                  >
-                  <button type="button" class="secundario botao-editar">
-                    Editar
-                  </button>
-                  <button type="button" class="secundario botao-excluir">
-                    Excluir
-                  </button>
-                </td>
-              </tr>
-              <tr>
-                <td>Carlos Henrique Lima</td>
-                <td>555.666.777-88</td>
-                <td>25/07/1978</td>
-                <td>(31) 99999-0002</td>
-                <td>Contagem</td>
-                <td>
-                  <a class="botao secundario" href="historico.html"
-                    >Histórico</a
-                  >
-                  <button type="button" class="secundario botao-editar">
-                    Editar
-                  </button>
-                  <button type="button" class="secundario botao-excluir">
-                    Excluir
-                  </button>
-                </td>
-              </tr>
-              <tr>
-                <td>Fernanda Oliveira Rocha</td>
-                <td>222.333.444-55</td>
-                <td>03/11/2001</td>
-                <td>(31) 99999-0003</td>
-                <td>Betim</td>
-                <td>
-                  <a class="botao secundario" href="historico.html"
-                    >Histórico</a
-                  >
-                  <button type="button" class="secundario botao-editar">
-                    Editar
-                  </button>
-                  <button type="button" class="secundario botao-excluir">
-                    Excluir
-                  </button>
-                </td>
-              </tr>
-              <tr>
-                <td>João Pedro Martins</td>
-                <td>333.444.555-66</td>
-                <td>19/09/1965</td>
-                <td>(31) 99999-0004</td>
-                <td>Nova Lima</td>
-                <td>
-                  <a class="botao secundario" href="historico.html"
-                    >Histórico</a
-                  >
-                  <button type="button" class="secundario botao-editar">
-                    Editar
-                  </button>
-                  <button type="button" class="secundario botao-excluir">
-                    Excluir
-                  </button>
-                </td>
-              </tr>
-              <tr>
-                <td>Marina Duarte Alves</td>
-                <td>444.555.666-77</td>
-                <td>08/01/2015</td>
-                <td>(31) 99999-0005</td>
-                <td>Sabará</td>
-                <td>
-                  <a class="botao secundario" href="historico.html"
-                    >Histórico</a
-                  >
-                  <button type="button" class="secundario botao-editar">
-                    Editar
-                  </button>
-                  <button type="button" class="secundario botao-excluir">
-                    Excluir
-                  </button>
-                </td>
-              </tr>
-            </tbody>
+            <tbody id="lista-pacientes"></tbody>
           </table>
         </div>
-        <nav class="paginacao" id="paginacao">
-          <button type="button" class="secundario" id="botao-anterior" disabled>
-            Anterior
-          </button>
-          <button type="button" class="secundario" id="botao-proximo">
-            Próximo
-          </button>
-        </nav>
+      </section>
+
+      <section class="painel" id="historico-paciente" hidden>
+        <h2 id="titulo-historico">Histórico do paciente</h2>
+        <ul id="lista-historico"></ul>
       </section>
 
       <section class="painel" id="novo-paciente">
-        <h2>Cadastrar paciente</h2>
+        <h2 id="titulo-cadastro">Cadastrar paciente</h2>
         <form id="formulario-paciente" action="#">
+          <input type="hidden" name="id" />
           <div class="grupo">
             <h3>Dados pessoais</h3>
             <label for="nome" class="largura-total"
               >Nome completo
-              <input type="text" id="nome" name="nome" />
+              <input type="text" id="nome" name="nome" required />
             </label>
             <label for="cpf"
               >CPF
@@ -242,9 +152,9 @@
               >Cidade
               <input type="text" id="cidade" name="cidade" />
             </label>
-            <label for="estado"
+            <label for="uf"
               >Estado
-              <input type="text" id="estado" name="estado" />
+              <input type="text" id="uf" name="uf" maxlength="2" />
             </label>
             <label for="cep"
               >CEP
@@ -252,13 +162,14 @@
             </label>
           </div>
           <div class="botoes">
-            <button type="button" id="botao-salvar">Salvar paciente</button>
-            <button type="button" class="secundario" id="botao-limpar">
+            <button type="submit" id="botao-salvar">Salvar paciente</button>
+            <button type="reset" class="secundario" id="botao-limpar">
               Limpar
             </button>
           </div>
         </form>
       </section>
     </main>
+    <script src="js/pacientes.js" defer></script>
   </body>
 </html>

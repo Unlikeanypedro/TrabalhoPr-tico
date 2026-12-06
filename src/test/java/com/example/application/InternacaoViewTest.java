@@ -29,7 +29,7 @@ class InternacaoViewTest {
         .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
 
     @BeforeEach void cadastrarReferencias() {
-        for (long id : new long[]{920001, 920002, 920003}) CadastrosInternacaoTeste.paciente(pacientes, id);
+        for (long id : new long[]{920001, 920002, 920003, 920011, 920012}) CadastrosInternacaoTeste.paciente(pacientes, id);
         for (long id : new long[]{5, 6}) CadastrosInternacaoTeste.profissional(profissionais, id);
     }
 
@@ -98,5 +98,26 @@ class InternacaoViewTest {
         assertTrue(service.listar(920003L, null, null, null).isEmpty());
         assertEquals(0, quartos.buscar(quarto).ocupacaoAtual());
         assertEquals(404, enviar("GET", "/internacoes.html/editar/999999", null).statusCode());
+    }
+
+    @Test void filtroDePeriodoEOrdenacaoNaTela() throws Exception {
+        long quarto = quartos.criar(6204, 6, 2).getId();
+        service.registrar(920011L, 5L, quarto, hoje.minusDays(6), hoje.plusDays(8), null);
+        service.registrar(920012L, 5L, quarto, hoje.minusDays(2), hoje.plusDays(1), null);
+        String base = "/internacoes.html?quartoId=" + quarto;
+
+        var periodo = enviar("GET", base + "&entradaDesde=" + hoje.minusDays(7)
+            + "&entradaAte=" + hoje.minusDays(3), null).body();
+        assertTrue(periodo.contains("<td>920011</td>"));
+        assertFalse(periodo.contains("<td>920012</td>"));
+        assertTrue(periodo.contains("name=\"entradaAte\" value=\"" + hoje.minusDays(3) + "\""));
+
+        var porAlta = enviar("GET", base + "&ordem=alta-prevista", null).body();
+        assertTrue(porAlta.indexOf("<td>920012</td>") < porAlta.indexOf("<td>920011</td>"));
+
+        var invalido = enviar("GET", base + "&entradaDesde=" + hoje + "&entradaAte=" + hoje.minusDays(1), null);
+        assertEquals(200, invalido.statusCode());
+        assertTrue(invalido.body().contains("O fim do período não pode ser anterior ao início."));
+        assertTrue(invalido.body().contains("Nenhuma internação encontrada."));
     }
 }
