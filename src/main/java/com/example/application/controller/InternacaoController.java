@@ -1,7 +1,9 @@
 package com.example.application.controller;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.example.application.dto.AltaRequest;
@@ -31,8 +33,12 @@ public class InternacaoController {
     public List<InternacaoResponse> listar(@RequestParam(required = false) Long pacienteId,
             @RequestParam(required = false) Long profissionalId,
             @RequestParam(required = false) Long quartoId,
-            @RequestParam(required = false) SituacaoInternacao situacao) {
-        return service.listar(pacienteId, profissionalId, quartoId, situacao).stream()
+            @RequestParam(required = false) SituacaoInternacao situacao,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate entradaDesde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate entradaAte,
+            @RequestParam(defaultValue = InternacaoService.ORDEM_PADRAO) String ordem) {
+        return service.listar(pacienteId, profissionalId, quartoId, situacao, entradaDesde, entradaAte, ordem)
+            .stream()
             .map(internacao -> InternacaoResponse.de(internacao)).toList();
     }
 
