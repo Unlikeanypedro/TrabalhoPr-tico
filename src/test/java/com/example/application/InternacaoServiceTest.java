@@ -1,6 +1,9 @@
 package com.example.application;
 
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -53,7 +56,10 @@ class InternacaoServiceTest {
         long a = quartos.criar(101, 1, 2).getId();
         long b = quartos.criar(102, 1, 2).getId();
         var primeira = internar(1, a);
-        assertThrows(ConflitoException.class, () -> internar(1, b));
+        var erro = assertThrows(InternacaoSimultaneaException.class, () -> internar(1, b));
+        assertEquals("O paciente já possui uma internação ativa.", erro.getMessage());
+        assertEquals(0, quartos.buscar(b).ocupacaoAtual());
+        assertEquals(1, service.listar(1L, null, null, null).size());
         service.darAlta(primeira.getId(), hoje, null);
         internar(1, b);
         assertEquals(2, service.listar(1L, null, null, null).size());
@@ -191,5 +197,52 @@ class InternacaoServiceTest {
         assertTrue(SituacaoInternacao.ATIVA.permiteTransicaoPara(SituacaoInternacao.FINALIZADA));
         assertFalse(SituacaoInternacao.FINALIZADA.permiteTransicaoPara(SituacaoInternacao.ATIVA));
         assertFalse(SituacaoInternacao.ATIVA.permiteTransicaoPara(SituacaoInternacao.ATIVA));
+    }
+
+    @Test void filtraPorPeriodoDeEntradaComExtremosInclusos() {
+        long quarto = quartos.criar(101, 1, 3).getId();
+        service.registrar(1L, 20L, quarto, hoje.minusDays(10), hoje, null);
+        service.registrar(2L, 20L, quarto, hoje.minusDays(5), hoje, null);
+        service.registrar(3L, 20L, quarto, hoje.minusDays(1), hoje, null);
+        var periodo = service.listar(null, null, null, null, hoje.minusDays(10), hoje.minusDays(5), "entrada-asc");
+        assertEquals(List.of(1L, 2L), periodo.stream().map(Internacao::getPacienteId).toList());
+        assertEquals(1, service.listar(null, null, null, null, hoje.minusDays(2), null, null).size());
+        assertEquals(2, service.listar(null, null, null, null, null, hoje.minusDays(5), null).size());
+    }
+
+    @Test void mesmoMetodoAceitaOrdenacoesDiferentes() {
+        long quarto = quartos.criar(101, 1, 3).getId();
+        service.registrar(2L, 20L, quarto, hoje.minusDays(5), hoje.plusDays(1), null);
+        service.registrar(3L, 20L, quarto, hoje.minusDays(9), hoje.plusDays(7), null);
+        service.registrar(1L, 20L, quarto, hoje.minusDays(1), hoje.plusDays(3), null);
+        assertEquals(List.of(1L, 2L, 3L), pacientesNaOrdem("entrada-desc"));
+        assertEquals(List.of(3L, 2L, 1L), pacientesNaOrdem("entrada-asc"));
+        assertEquals(List.of(2L, 1L, 3L), pacientesNaOrdem("alta-prevista"));
+        assertEquals(List.of(1L, 2L, 3L), pacientesNaOrdem("paciente"));
+        assertEquals(pacientesNaOrdem("entrada-desc"), pacientesNaOrdem(null));
+    }
+
+    private List<Long> pacientesNaOrdem(String ordem) {
+        return service.listar(null, null, null, null, null, null, ordem).stream()
+            .map(Internacao::getPacienteId).toList();
+    }
+
+    @Test void ordenacaoOuPeriodoInvalidoSaoRecusados() {
+        assertThrows(IllegalArgumentException.class,
+            () -> service.listar(null, null, null, null, null, null, "nome"));
+        assertThrows(IllegalArgumentException.class,
+            () -> service.listar(null, null, null, null, hoje, hoje.minusDays(1), null));
+        assertFalse(InternacaoService.aceitaOrdenacao("qualquer"));
+        assertTrue(InternacaoService.aceitaOrdenacao(InternacaoService.ORDEM_PADRAO));
+    }
+
+    @Test void consultarRecebeCriterioEOrdemComoInterfacesFuncionais() {
+        long quarto = quartos.criar(101, 1, 3).getId();
+        service.registrar(1L, 20L, quarto, hoje.minusDays(4), hoje.plusDays(10), null);
+        service.registrar(2L, 21L, quarto, hoje.minusDays(2), hoje, null);
+        Predicate<Internacao> altaPrevistaAteHoje = i -> !i.getDataPrevistaAlta().isAfter(hoje);
+        var resultado = service.consultar(altaPrevistaAteHoje, Comparator.comparingLong(Internacao::getId));
+        assertEquals(1, resultado.size());
+        assertEquals(2, resultado.get(0).getPacienteId());
     }
 }
