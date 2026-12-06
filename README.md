@@ -47,7 +47,7 @@ O banco fica em `./dados/hospital` (H2 em arquivo). Na primeira execução, quan
 | Pacientes | `/pacientes.html` | Cadastro, edição, exclusão, filtros e histórico de consultas |
 | Profissionais | `/profissionais.html` | Cadastro por categoria, filtros e registros vinculados |
 | Consultas | `/consultas.html` | Agenda, filtros, criação/edição, atendimento, situação e observações |
-| Internações | `/internacoes.html` | Registro, edição, transferência de quarto, alta e filtros |
+| Internações | `/internacoes.html` | Registro, edição, transferência de quarto, alta, filtros por período e ordenação |
 | Cirurgias | `/cirurgias.html` | Agendamento, edição, cancelamento e conclusão de cirurgias |
 | Quartos | `/quartos.html` | Cadastro, capacidade, ocupação e situação |
 | Histórico médico | `/historico.html` | Ficha do paciente com consultas, internações, observações, filtro por período, impressão e exportação CSV |
@@ -59,7 +59,7 @@ O banco fica em `./dados/hospital` (H2 em arquivo). Na primeira execução, quan
 | Pacientes | `/pacientes` | `GET`, `GET /{id}`, `GET /{id}/consultas`, `POST`, `PUT /{id}`, `DELETE /{id}` |
 | Profissionais | `/profissionais` | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` e sub-recursos de consultas, encaminhamentos e procedimentos |
 | Consultas | `/consultas` | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}`, `PATCH /{id}/situacao`, `PATCH /{id}/observacoes` |
-| Internações | `/internacoes` | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `PATCH /{id}/transferencia`, `PATCH /{id}/alta` |
+| Internações | `/internacoes` | `GET` (filtros e `ordem`, ver `docs/internacoes.md`), `GET /{id}`, `POST`, `PUT /{id}`, `PATCH /{id}/transferencia`, `PATCH /{id}/alta` |
 | Cirurgias | `/cirurgias` | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `PATCH /{id}/cancelar`, `PATCH /{id}/realizar` |
 | Quartos | `/quartos` | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` |
 
