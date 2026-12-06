@@ -9,7 +9,7 @@ Consultas agendadas, confirmadas ou em atendimento ocupam a agenda do paciente e
 - Alterações cirúrgicas que liberam horários passam por `AgendaService.alterar`. Em um reagendamento ou cancelamento, a leitura da reserva atual também fica dentro da operação bloqueada. O bloqueio é compartilhado entre as duas modalidades até o fim da transação. Se a operação já participa de uma transação, use o mesmo gerenciador e o isolamento `READ_COMMITTED`.
 - `AtendimentoIndisponivelException` representa um conflito de agenda de paciente ou profissional. A API de consultas responde com HTTP 409. O módulo cirúrgico pode aplicar o mesmo tratamento.
 
-O cadastro de procedimentos já realizados continua sendo histórico. O vínculo com reservas cirúrgicas entra quando o módulo de agendamento fornecer o bean `AgendaCirurgica`.
+O cadastro de procedimentos já realizados continua sendo histórico. As reservas cirúrgicas são fornecidas ao bean `AgendaCirurgica` por `AgendaCirurgicaPadrao` (ver `docs/cirurgias.md`).
 
 ## Filtros e ordenação de consultas
 

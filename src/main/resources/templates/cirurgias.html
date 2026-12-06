@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Cirurgias</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}" />
+</head>
+<body>
+<header class="cabecalho">
+    <div class="cabecalho-interno">
+        <a class="marca" th:href="@{/index.html}">Sistema Hospitalar</a>
+        <nav id="menu-principal">
+            <a th:href="@{/index.html}">Painel</a>
+            <a th:href="@{/pacientes.html}">Pacientes</a>
+            <a th:href="@{/profissionais.html}">Profissionais</a>
+            <a th:href="@{/consultas.html}">Consultas</a>
+            <a th:href="@{/cirurgias.html}" class="ativo">Cirurgias</a>
+            <a th:href="@{/internacoes.html}">Internações</a>
+            <a th:href="@{/quartos.html}">Quartos</a>
+            <a th:href="@{/historico.html}">Histórico médico</a>
+        </nav>
+    </div>
+</header>
+<main id="conteudo">
+    <p class="caminho">Início &gt; Cirurgias</p>
+    <div class="titulo-pagina">
+        <h1>Cirurgias</h1>
+        <a class="botao" th:href="@{/cirurgias.html/nova} + '#nova-cirurgia'">Nova cirurgia</a>
+    </div>
+    <p id="mensagem" role="status" th:if="${mensagem}" th:text="${mensagem}"></p>
+    <p id="erro" role="alert" th:if="${erro}" th:text="${erro}"></p>
+
+    <section class="painel">
+        <h2>Filtrar cirurgias</h2>
+        <form id="formulario-filtro" class="filtros" th:action="@{/cirurgias.html}" method="get">
+            <label>Data<input type="date" name="data" th:value="${filtroData}" /></label>
+            <label>Paciente
+                <select name="pacienteId">
+                    <option value="">Todos</option>
+                    <option th:each="p : ${nomesPacientes}" th:value="${p.key}" th:selected="${p.key == filtroPaciente}" th:text="${p.value}"></option>
+                </select>
+            </label>
+            <label>Profissional
+                <select name="profissionalId">
+                    <option value="">Todos</option>
+                    <option th:each="p : ${cirurgioes}" th:value="${p.id}" th:selected="${p.id == filtroProfissional}"
+                        th:text="${p.nome}"></option>
+                </select>
+            </label>
+            <label>Sala
+                <select name="salaId">
+                    <option value="">Todas</option>
+                    <option th:each="s : ${salas}" th:value="${s.id}" th:selected="${s.id == filtroSala}" th:text="${s.nome}"></option>
+                </select>
+            </label>
+            <label>Situação
+                <select name="situacao">
+                    <option value="">Todas</option>
+                    <option th:each="s : ${situacoes}" th:value="${s}" th:selected="${s == filtroSituacao}" th:text="${s.descricao}"></option>
+                </select>
+            </label>
+            <div class="botoes">
+                <button type="submit">Filtrar</button>
+                <a class="botao secundario" th:href="@{/cirurgias.html}">Limpar filtros</a>
+            </div>
+        </form>
+    </section>
+
+    <section>
+        <p class="resumo" th:text="${total == 0 ? 'Nenhuma cirurgia encontrada.' : 'Exibindo ' + inicio + ' a ' + fim + ' de ' + total + ' cirurgias'}"></p>
+        <div class="tabela-rolavel">
+            <table id="tabela-cirurgias">
+                <thead><tr><th>Início</th><th>Fim</th><th>Paciente</th><th>Profissional</th><th>Sala</th><th>Área</th><th>Situação</th><th>Ações</th></tr></thead>
+                <tbody>
+                    <tr th:each="c : ${cirurgias}">
+                        <td th:text="${#temporals.format(c.inicio, 'dd/MM/yyyy HH:mm')}"></td>
+                        <td th:text="${#temporals.format(c.fim, 'dd/MM/yyyy HH:mm')}"></td>
+                        <td th:text="${nomesPacientes[c.pacienteId] ?: 'Paciente #' + c.pacienteId}"></td>
+                        <td th:text="${nomesProfissionais[c.profissionalId] ?: 'Profissional #' + c.profissionalId}"></td>
+                        <td th:text="${nomesSalas[c.salaId] ?: 'Sala #' + c.salaId}"></td>
+                        <td th:text="${c.areaCirurgica}"></td>
+                        <td><span th:class="${c.situacao.name() == 'CANCELADA' || c.situacao.name() == 'CONCLUIDA' ? 'situacao-ocupado' : 'situacao-disponivel'}" th:text="${c.situacao.descricao}"></span></td>
+                        <td>
+                            <div class="botoes">
+                                <a th:if="${c.situacao.name() == 'AGENDADA'}" class="botao secundario" th:href="@{/cirurgias.html/editar/{id}(id=${c.id})} + '#nova-cirurgia'">Editar</a>
+                                <form th:each="destino : ${situacoes}"
+                                      th:if="${c.situacao.permiteTransicaoPara(destino)}"
+                                      th:action="@{/cirurgias.html/{id}/situacao(id=${c.id})}" method="post" class="botoes">
+                                    <input type="hidden" name="situacao" th:value="${destino}" />
+                                    <button type="submit" class="secundario" th:text="${destino == T(com.example.application.model.SituacaoCirurgia).EM_ANDAMENTO ? 'Iniciar' : (destino == T(com.example.application.model.SituacaoCirurgia).CONCLUIDA ? 'Concluir' : 'Cancelar')}"></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <nav class="paginacao" aria-label="Paginação das cirurgias">
+            <a class="botao secundario" th:if="${pagina > 0}" th:href="@{/cirurgias.html(data=${filtroData},pacienteId=${filtroPaciente},profissionalId=${filtroProfissional},salaId=${filtroSala},situacao=${filtroSituacao},pagina=${pagina - 1})}">Anterior</a>
+            <button type="button" class="secundario" th:if="${pagina == 0}" disabled>Anterior</button>
+            <a class="botao secundario" th:if="${pagina < ultimaPagina}" th:href="@{/cirurgias.html(data=${filtroData},pacienteId=${filtroPaciente},profissionalId=${filtroProfissional},salaId=${filtroSala},situacao=${filtroSituacao},pagina=${pagina + 1})}">Próximo</a>
+            <button type="button" class="secundario" th:if="${pagina == ultimaPagina}" disabled>Próximo</button>
+        </nav>
+    </section>
+
+    <section class="painel" id="nova-cirurgia" th:if="${formulario != null}">
+        <h2 th:text="${formulario.id == null ? 'Nova cirurgia' : 'Editar cirurgia #' + formulario.id}"></h2>
+        <form id="formulario-cirurgia" class="filtros" th:action="@{/cirurgias.html}" th:object="${formulario}" method="post">
+            <input type="hidden" th:field="*{id}" />
+            <label>Paciente
+                <select th:field="*{pacienteId}" th:disabled="${formulario.id != null}" required>
+                    <option value="">Selecione</option>
+                    <option th:each="p : ${nomesPacientes}" th:value="${p.key}" th:text="${p.value}"></option>
+                </select>
+                <input th:if="${formulario.id != null}" type="hidden" th:field="*{pacienteId}" />
+            </label>
+            <label>Profissional cirurgião
+                <select th:field="*{profissionalId}" required>
+                    <option value="">Selecione</option>
+                    <option th:each="p : ${cirurgioes}" th:value="${p.id}" th:text="${p.nome}"></option>
+                </select>
+            </label>
+            <label>Sala cirúrgica
+                <select th:field="*{salaId}" required>
+                    <option value="">Selecione</option>
+                    <option th:each="s : ${salas}" th:value="${s.id}" th:text="${s.nome}"></option>
+                </select>
+            </label>
+            <label>Início<input type="datetime-local" th:field="*{inicio}" step="1" required /></label>
+            <label>Fim<input type="datetime-local" th:field="*{fim}" step="1" required /></label>
+            <label>Área cirúrgica<input type="text" th:field="*{areaCirurgica}" required /></label>
+            <label>Descrição<input type="text" th:field="*{descricao}" required /></label>
+            <div class="botoes">
+                <button type="submit">Salvar cirurgia</button>
+                <a class="botao secundario" th:href="@{/cirurgias.html}">Cancelar</a>
+            </div>
+        </form>
+    </section>
+</main>
+</body>
+</html>

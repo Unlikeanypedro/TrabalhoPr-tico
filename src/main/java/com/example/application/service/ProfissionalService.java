@@ -5,6 +5,7 @@ import com.example.application.exception.*;
 import com.example.application.model.*;
 import com.example.application.repository.*;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -12,13 +13,21 @@ public class ProfissionalService {
     private final ProfissionalRepository repository;
     private final ReferenciasConsulta referencias;
     private final ConsultaRepository consultas;
+    private final CirurgiaRepository cirurgias;
     private final Map<Long, List<Encaminhamento>> encaminhamentos = new HashMap<>();
     private final Map<Long, List<ProcedimentoProfissional>> procedimentos = new HashMap<>();
 
     public ProfissionalService(ProfissionalRepository repository, ReferenciasConsulta referencias, ConsultaRepository consultas) {
+        this(repository, referencias, consultas, null);
+    }
+
+    @Autowired
+    public ProfissionalService(ProfissionalRepository repository, ReferenciasConsulta referencias,
+            ConsultaRepository consultas, CirurgiaRepository cirurgias) {
         this.repository = repository;
         this.referencias = referencias;
         this.consultas = consultas;
+        this.cirurgias = cirurgias;
     }
 
     public synchronized Profissional criar(ProfissionalRequest dados) {
@@ -47,17 +56,20 @@ public class ProfissionalService {
         Profissional anterior = buscar(id);
         Profissional atualizado = dados.criar(id);
         validarRegistroUnico(atualizado);
-        if ((temHistorico(id) || !listarConsultas(id).isEmpty()) &&
+        boolean cirurgico = temCirurgias(id);
+        if ((temHistorico(id) || !listarConsultas(id).isEmpty() || cirurgico) &&
                 (anterior.getCategoria() != atualizado.getCategoria() ||
                  !Objects.equals(anterior.getEspecialidade(), atualizado.getEspecialidade())))
             throw new ConflitoException("Não é possível alterar categoria ou especialidade de um profissional com registros vinculados.");
+        if (cirurgico && !Objects.equals(anterior.getAreaCirurgica(), atualizado.getAreaCirurgica()))
+            throw new ConflitoException("Não é possível alterar a área cirúrgica de um profissional com cirurgias vinculadas.");
         repository.salvar(atualizado);
         return atualizado;
     }
 
     public synchronized void excluir(long id) {
         buscar(id);
-        if (temHistorico(id) || !listarConsultas(id).isEmpty())
+        if (temHistorico(id) || !listarConsultas(id).isEmpty() || temCirurgias(id))
             throw new ConflitoException("Não é possível excluir um profissional com registros vinculados.");
         repository.excluir(id);
     }
@@ -98,6 +110,10 @@ public class ProfissionalService {
 
     private boolean temHistorico(long id) {
         return !encaminhamentos.getOrDefault(id, List.of()).isEmpty() || !procedimentos.getOrDefault(id, List.of()).isEmpty();
+    }
+
+    private boolean temCirurgias(long id) {
+        return cirurgias != null && cirurgias.existePorProfissional(id);
     }
 
     private void validarPaciente(long id) {
