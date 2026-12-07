@@ -13,6 +13,12 @@ Implementação da parte de profissionais descrita em `SPRINT2_TPPM-2.pdf`.
 - Cirurgião: registro e consulta de procedimentos realizados, incluindo paciente, data, horário e descrição.
 - Página `/profissionais.html` conectada à API, com cadastro, filtros, ordenação, edição, detalhes, exclusão e formulários específicos por categoria.
 
+## Persistência (Sprint 3)
+
+Profissionais, encaminhamentos e procedimentos ficam no banco, em `db/profissionais.sql` (tabelas `sprint3_profissional`, `sprint3_encaminhamento` e `sprint3_procedimento_profissional`), pelo `ProfissionalRepositoryJdbc`. A categoria gravada define qual classe é recriada na leitura (`ClinicoGeral`, `MedicoEspecialista` ou `Cirurgiao`). O `ProfissionalRepositoryEmMemoria` continua sendo usado nos testes unitários.
+
+Um profissional não pode ser excluído se tiver encaminhamentos, procedimentos, consultas, cirurgias ou internações (ativas ou finalizadas) sob sua responsabilidade.
+
 Consultas de rotina, avaliações e observações continuam sendo registradas pelo módulo de consultas existente. A ficha do profissional mostra esses registros e oferece acesso à tela de consultas. Os novos médicos são disponibilizados por `ReferenciasConsultaEmMemoria`, preservando a interface utilizada pelas consultas.
 
 O registro de procedimentos aqui é o histórico de atuação do cirurgião exigido na seção de profissionais. A modalidade de atendimento cirúrgico, com agendamento e estados próprios, pertence ao escopo de atendimentos.
