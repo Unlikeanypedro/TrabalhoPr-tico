@@ -15,7 +15,20 @@ Sistema de gestão hospitalar em Spring Boot, com telas Thymeleaf e API REST par
 - Java 25 e Spring Boot 4.1.1
 - Maven (use o wrapper `./mvnw`)
 - Thymeleaf para as telas
-- Spring JDBC com H2 em modo PostgreSQL (`MODE=PostgreSQL`)
+- Spring JDBC com H2 em modo PostgreSQL (`MODE=PostgreSQL`) para desenvolvimento local e testes
+- Supabase (PostgreSQL) como banco de produção/remoto
+
+## Banco de dados — por que Supabase/PostgreSQL
+
+O sistema foi projetado para rodar com **H2 local** (modo padrão, sem necessidade de configuração) e com **PostgreSQL via Supabase** como alternativa de produção. A escolha do Supabase se justifica pelos seguintes motivos:
+
+1. **Compatibilidade com o SQL usado no projeto:** todos os scripts em `src/main/resources/db/*.sql` usam apenas recursos padrão do PostgreSQL (sequências, `ON CONFLICT DO NOTHING`, `FOR UPDATE`, `SELECT EXISTS`), portanto o código Java não precisa ser alterado para mudar de H2 para PostgreSQL.
+2. **Banco gerenciado e gratuito:** o plano gratuito do Supabase oferece PostgreSQL gerenciado com backups automáticos, eliminando a necessidade de instalar e manter um banco local.
+3. **Conexão por IPv4 via Session pooler:** o Session pooler do Supabase funciona em IPv4 na porta 5432, compatível com a maioria das redes (incluindo redes residenciais e da PUC), sem necessidade de add-on pago de IPv4.
+4. **Segurança:** as credenciais são passadas exclusivamente por variáveis de ambiente (`HOSPITAL_JDBC_URL`, `HOSPITAL_DB_USUARIO`, `HOSPITAL_DB_SENHA`), nunca versionadas no repositório.
+5. **Pool de conexões limitado:** o plano gratuito tem poucas conexões simultâneas; o aplicativo limita o pool via `spring.datasource.hikari.maximum-pool-size` (padrão 5, configurável por `HOSPITAL_DB_POOL`).
+6. **SSL obrigatório:** a conexão JDBC exige `sslmode=require`, garantindo criptografia em trânsito.
+7. **RLS (Row Level Security):** é possível ativar políticas de nível de linha no Supabase para restringir o acesso público às tabelas via Data API, enquanto o sistema continua se conectando diretamente pelo JDBC como usuário `postgres`.
 
 ## Como executar
 
