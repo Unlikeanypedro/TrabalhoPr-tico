@@ -19,25 +19,53 @@ Sistema de gestão hospitalar em Spring Boot, com telas Thymeleaf e API REST par
 
 ## Como executar
 
+### Modo local (padrão — H2)
+
 ```bash
 ./mvnw spring-boot:run
 ```
 
-A aplicação sobe em **http://localhost:5000**. Para gerar o jar:
+A aplicação sobe em **http://localhost:5000** usando um banco H2 em arquivo na pasta `./dados/hospital`. Na primeira execução, quando o banco está vazio, a aplicação cria automaticamente dados de demonstração.
+
+No Windows, use `mvnw.cmd`.
+
+### Modo Supabase (PostgreSQL)
+
+Defina as três variáveis de ambiente antes de executar (exemplo no PowerShell, apenas para a sessão atual):
+
+```powershell
+$env:HOSPITAL_JDBC_URL="jdbc:postgresql://aws-X-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require"
+$env:HOSPITAL_DB_USUARIO="postgres.<project-ref>"
+$env:HOSPITAL_DB_SENHA="sua-senha-do-banco"
+```
+
+No IntelliJ/VS Code, adicione essas variáveis na configuração de execução (Run/Debug Configuration). Também é possível definir o tamanho do pool de conexões:
+
+```powershell
+$env:HOSPITAL_DB_POOL="5"
+```
+
+Depois rode:
+
+```bash
+./mvnw spring-boot:run
+```
+
+A senha nunca deve ser versionada. Não coloque nenhuma senha, host real ou project-ref no repositório.
+
+Para gerar o jar:
 
 ```bash
 ./mvnw clean package
 java -jar target/demo-0.0.1-SNAPSHOT.jar
 ```
 
-No Windows, use `mvnw.cmd`.
-
 ## Dados
 
-O banco fica em `./dados/hospital` (H2 em arquivo). Na primeira execução, quando o banco está vazio, a aplicação cria automaticamente pacientes, profissionais, quartos, consultas, uma internação e cirurgias de demonstração.
+O banco fica em `./dados/hospital` (H2 em arquivo) no modo local. No modo Supabase, as tabelas são criadas no PostgreSQL remoto. Na primeira execução, quando a tabela de pacientes está vazia, a aplicação cria automaticamente pacientes, profissionais, quartos, consultas, uma internação e cirurgias de demonstração.
 
 - Para desligar a carga inicial: `./mvnw spring-boot:run -Dspring-boot.run.arguments=--hospital.dados-iniciais=false`
-- Para começar do zero: pare a aplicação e apague `dados/hospital.mv.db` (e os demais arquivos `dados/hospital.*`).
+- Para começar do zero no modo local: pare a aplicação e apague `dados/hospital.mv.db` (e os demais arquivos `dados/hospital.*`).
 
 ## Telas
 

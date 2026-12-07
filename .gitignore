@@ -33,3 +33,8 @@ build/
 .vscode/
 
 /dados/
+
+### Variáveis de ambiente e segredos ###
+.env
+*.env
+.env.*
