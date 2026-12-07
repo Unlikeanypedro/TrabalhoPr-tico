@@ -119,4 +119,34 @@ class QuartoServiceTest {
         assertThrows(DadosQuartoInvalidosException.class, () -> service.registrarAlta(id, -1));
         assertEquals(0, service.buscar(id).ocupacaoAtual());
     }
+
+    @Test void mesmoMetodoListaComOrdenacoesDiferentes() {
+        long a = service.criar(301, 3, 2).getId();
+        service.criar(102, 1, 1);
+        long c = service.criar(205, 2, 4).getId();
+        service.registrarEntrada(a, 1);
+        service.registrarEntrada(c, 2);
+        assertEquals(java.util.List.of(102, 205, 301), numeros("numero-asc"));
+        assertEquals(java.util.List.of(301, 205, 102), numeros("numero-desc"));
+        assertEquals(java.util.List.of(102, 205, 301), numeros("andar"));
+        assertEquals(java.util.List.of(205, 102, 301), numeros("vagas"));
+        assertEquals(numeros("numero-asc"), numeros(null));
+        assertEquals(java.util.List.of(205, 301), service.listar(null, null, SituacaoQuarto.DISPONIVEL, "numero-asc")
+            .stream().filter(q -> q.getNumero() != 102).map(Quarto::getNumero).toList());
+        assertThrows(IllegalArgumentException.class, () -> service.listar(null, null, null, "nome"));
+        assertFalse(QuartoService.aceitaOrdenacao("qualquer"));
+    }
+
+    private java.util.List<Integer> numeros(String ordem) {
+        return service.listar(null, null, null, ordem).stream().map(Quarto::getNumero).toList();
+    }
+
+    @Test void consultarRecebeFiltroEOrdemComoInterfacesFuncionais() {
+        service.criar(101, 1, 2);
+        service.criar(102, 1, 6);
+        service.criar(201, 2, 8);
+        var grandes = service.consultar(q -> q.getCapacidadeMaxima() > 4,
+            java.util.Comparator.comparingInt(Quarto::getCapacidadeMaxima).reversed());
+        assertEquals(java.util.List.of(201, 102), grandes.stream().map(Quarto::getNumero).toList());
+    }
 }

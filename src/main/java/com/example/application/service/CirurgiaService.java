@@ -14,6 +14,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
 import org.springframework.stereotype.Service;
 
 /**
@@ -24,8 +26,15 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class CirurgiaService {
+    public static final String ORDEM_PADRAO = "inicio-asc";
+
     private static final Comparator<Cirurgia> ORDEM_CRONOLOGICA =
         Comparator.comparing(Cirurgia::getInicio).thenComparingLong(Cirurgia::getId);
+    private static final Map<String, Comparator<Cirurgia>> ORDENACOES = Map.of(
+        "inicio-asc", ORDEM_CRONOLOGICA,
+        "inicio-desc", ORDEM_CRONOLOGICA.reversed(),
+        "situacao", Comparator.comparing(Cirurgia::getSituacao).thenComparing(ORDEM_CRONOLOGICA)
+    );
 
     private final CirurgiaRepository repository;
     private final SalaCirurgicaRepository salas;
@@ -83,14 +92,30 @@ public class CirurgiaService {
 
     public List<Cirurgia> listar(LocalDate data, Long pacienteId, Long profissionalId, Long salaId,
             SituacaoCirurgia situacao) {
-        return repository.listar().stream()
-            .filter(c -> data == null || c.getInicio().toLocalDate().equals(data))
-            .filter(c -> pacienteId == null || c.getPacienteId() == pacienteId)
-            .filter(c -> profissionalId == null || c.getProfissionalId() == profissionalId)
-            .filter(c -> salaId == null || c.getSalaId() == salaId)
-            .filter(c -> situacao == null || c.getSituacao() == situacao)
-            .sorted(ORDEM_CRONOLOGICA)
-            .toList();
+        return listar(data, pacienteId, profissionalId, salaId, situacao, ORDEM_PADRAO);
+    }
+
+    public List<Cirurgia> listar(LocalDate data, Long pacienteId, Long profissionalId, Long salaId,
+            SituacaoCirurgia situacao, String ordem) {
+        String ordenacao = ordem == null || ordem.isBlank() ? ORDEM_PADRAO : ordem;
+        if (!aceitaOrdenacao(ordenacao)) {
+            throw new IllegalArgumentException("Ordenação inválida. Use inicio-asc, inicio-desc ou situacao.");
+        }
+        Predicate<Cirurgia> filtro = c -> true;
+        if (data != null) filtro = filtro.and(c -> c.getInicio().toLocalDate().equals(data));
+        if (pacienteId != null) filtro = filtro.and(c -> c.getPacienteId() == pacienteId);
+        if (profissionalId != null) filtro = filtro.and(c -> c.getProfissionalId() == profissionalId);
+        if (salaId != null) filtro = filtro.and(c -> c.getSalaId() == salaId);
+        if (situacao != null) filtro = filtro.and(c -> c.getSituacao() == situacao);
+        return consultar(filtro, ORDENACOES.get(ordenacao));
+    }
+
+    public List<Cirurgia> consultar(Predicate<Cirurgia> filtro, Comparator<Cirurgia> ordem) {
+        return repository.listar().stream().filter(filtro).sorted(ordem).toList();
+    }
+
+    public static boolean aceitaOrdenacao(String ordem) {
+        return ordem != null && ORDENACOES.containsKey(ordem);
     }
 
     public List<Cirurgia> listar(Long pacienteId, Long profissionalId, SituacaoCirurgia situacao,

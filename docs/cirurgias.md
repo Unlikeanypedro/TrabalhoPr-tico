@@ -29,7 +29,7 @@ Choques entre cirurgias (sala, paciente, profissional) e a leitura da reserva at
 
 | Método | Caminho | Operação |
 | --- | --- | --- |
-| GET | `/cirurgias?data=AAAA-MM-DD&pacienteId=&profissionalId=&salaId=&situacao=` | Listar (filtros opcionais), ordenado por início |
+| GET | `/cirurgias?data=AAAA-MM-DD&pacienteId=&profissionalId=&salaId=&situacao=&ordem=` | Listar (filtros opcionais). `ordem`: `inicio-asc` (padrão), `inicio-desc` ou `situacao` |
 | GET | `/cirurgias/{id}` | Detalhes |
 | POST | `/cirurgias` | Agendar (201 + `Location`) |
 | PUT | `/cirurgias/{id}` | Reagendar / corrigir (só `AGENDADA`) |
@@ -52,6 +52,10 @@ Não há DELETE de cirurgia: ela fica no histórico (use `CANCELADA`).
 ```
 
 `PUT` aceita os mesmos campos, exceto `pacienteId`. `PATCH`: `{"situacao": "EM_ANDAMENTO"}`. Sala: `{"nome": "Sala 1"}`. Erros retornam `{"mensagem": "..."}`: 400 dados inválidos ou profissional não habilitado, 404 não encontrado, 409 conflito.
+
+## Filtros e ordenação com interfaces funcionais
+
+O `CirurgiaService` monta cada filtro informado como um `Predicate<Cirurgia>` e junta os critérios com `and`. As ordenações ficam num `Map<String, Comparator<Cirurgia>>`. O método `consultar(Predicate, Comparator)` aceita qualquer critério e ordem, então a API e a tela usam o mesmo caminho, sem um método para cada combinação.
 
 ## Classes
 

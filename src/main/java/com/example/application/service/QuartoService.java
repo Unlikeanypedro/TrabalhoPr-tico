@@ -2,6 +2,7 @@ package com.example.application.service;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,17 @@ import com.example.application.exception.NaoEncontradoException;
 
 @Service
 public class QuartoService {
+    public static final String ORDEM_PADRAO = "numero-asc";
+
+    private static final Comparator<Quarto> POR_NUMERO = Comparator.comparingInt(Quarto::getNumero);
+    private static final Map<String, Comparator<Quarto>> ORDENACOES = Map.of(
+        "numero-asc", POR_NUMERO,
+        "numero-desc", POR_NUMERO.reversed(),
+        "andar", Comparator.comparingInt(Quarto::getAndar).thenComparing(POR_NUMERO),
+        "vagas", Comparator.comparingInt((Quarto quarto) -> quarto.getCapacidadeMaxima() - quarto.ocupacaoAtual())
+            .reversed().thenComparing(POR_NUMERO)
+    );
+
     private final QuartoRepository repository;
 
     public QuartoService(QuartoRepository repository) {
@@ -31,10 +43,23 @@ public class QuartoService {
     }
 
     public List<Quarto> listar(Integer numero, Integer andar, SituacaoQuarto situacao) {
-        Predicate<Quarto> filtro = quarto -> (numero == null || quarto.getNumero() == numero)
-            && (andar == null || quarto.getAndar() == andar)
-            && (situacao == null || quarto.getSituacao() == situacao);
-        return consultar(filtro, Comparator.comparingInt(quarto -> quarto.getNumero()));
+        return listar(numero, andar, situacao, ORDEM_PADRAO);
+    }
+
+    public List<Quarto> listar(Integer numero, Integer andar, SituacaoQuarto situacao, String ordem) {
+        String ordenacao = ordem == null || ordem.isBlank() ? ORDEM_PADRAO : ordem;
+        if (!aceitaOrdenacao(ordenacao)) {
+            throw new IllegalArgumentException("Ordenação inválida. Use numero-asc, numero-desc, andar ou vagas.");
+        }
+        Predicate<Quarto> filtro = quarto -> true;
+        if (numero != null) filtro = filtro.and(quarto -> quarto.getNumero() == numero);
+        if (andar != null) filtro = filtro.and(quarto -> quarto.getAndar() == andar);
+        if (situacao != null) filtro = filtro.and(quarto -> quarto.getSituacao() == situacao);
+        return consultar(filtro, ORDENACOES.get(ordenacao));
+    }
+
+    public static boolean aceitaOrdenacao(String ordem) {
+        return ordem != null && ORDENACOES.containsKey(ordem);
     }
 
     public List<Quarto> consultar(Predicate<Quarto> filtro, Comparator<Quarto> ordem) {

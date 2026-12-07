@@ -1,6 +1,5 @@
 package com.example.application.controller;
 
-import java.util.Comparator;
 import java.util.Map;
 import com.example.application.utils.QuartoConstantes;
 import static com.example.application.utils.QuartoConstantes.TAMANHO_PAGINA;
@@ -91,16 +90,8 @@ public class QuartoViewController {
 
     private String preencherPagina(Model model, QuartoForm formulario, Integer numero,
             Integer andar, SituacaoQuarto situacao, String ordem, int pagina) {
-        String ordenacao = switch (ordem) {
-            case "numero-desc", "andar" -> ordem;
-            default -> "numero-asc";
-        };
-        Comparator<Quarto> comparador = switch (ordenacao) {
-            case "numero-desc" -> Comparator.comparingInt((Quarto quarto) -> quarto.getNumero()).reversed();
-            case "andar" -> Comparator.comparingInt((Quarto quarto) -> quarto.getAndar()).thenComparingInt(quarto -> quarto.getNumero());
-            default -> Comparator.comparingInt((Quarto quarto) -> quarto.getNumero());
-        };
-        var filtrados = service.listar(numero, andar, situacao).stream().sorted(comparador).toList();
+        String ordenacao = QuartoService.aceitaOrdenacao(ordem) ? ordem : QuartoService.ORDEM_PADRAO;
+        var filtrados = service.listar(numero, andar, situacao, ordenacao);
         int total = filtrados.size();
         int ultimaPagina = total == 0 ? 0 : (total - 1) / TAMANHO_PAGINA;
         int atual = Math.max(0, Math.min(pagina, ultimaPagina));

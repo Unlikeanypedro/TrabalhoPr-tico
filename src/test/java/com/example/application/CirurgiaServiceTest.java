@@ -180,4 +180,30 @@ class CirurgiaServiceTest {
         salas.excluir(sala2);
         assertThrows(NaoEncontradoException.class, () -> salas.buscar(sala2));
     }
+
+    @Test void mesmoMetodoListaComOrdenacoesDiferentes() {
+        var primeira = agendar(10, cirurgiao, sala1, INICIO, FIM);
+        var segunda = agendar(20, eva, sala2, INICIO.plusDays(1), FIM.plusDays(1));
+        var terceira = agendar(10, cirurgiao, sala1, INICIO.plusDays(2), FIM.plusDays(2));
+        cirurgias.alterarSituacao(terceira.getId(), SituacaoCirurgia.CANCELADA);
+        assertEquals(List.of(primeira.getId(), segunda.getId(), terceira.getId()), ids("inicio-asc"));
+        assertEquals(List.of(terceira.getId(), segunda.getId(), primeira.getId()), ids("inicio-desc"));
+        assertEquals(List.of(primeira.getId(), segunda.getId(), terceira.getId()), ids("situacao"));
+        assertEquals(ids("inicio-asc"), ids(null));
+        assertThrows(IllegalArgumentException.class, () -> cirurgias.listar(null, null, null, null, null, "nome"));
+        assertFalse(CirurgiaService.aceitaOrdenacao("qualquer"));
+    }
+
+    private List<Long> ids(String ordem) {
+        return cirurgias.listar(null, null, null, null, null, ordem).stream().map(Cirurgia::getId).toList();
+    }
+
+    @Test void consultarRecebeFiltroEOrdemComoInterfacesFuncionais() {
+        agendar(10, cirurgiao, sala1, INICIO, FIM);
+        var longa = agendar(20, eva, sala2, INICIO.plusDays(1), FIM.plusDays(1).plusHours(3));
+        var resultado = cirurgias.consultar(
+            c -> java.time.Duration.between(c.getInicio(), c.getFim()).toHours() >= 3,
+            java.util.Comparator.comparing(Cirurgia::getInicio));
+        assertEquals(List.of(longa.getId()), resultado.stream().map(Cirurgia::getId).toList());
+    }
 }

@@ -49,7 +49,7 @@ O banco fica em `./dados/hospital` (H2 em arquivo). Na primeira execução, quan
 | Consultas | `/consultas.html` | Agenda, filtros, criação/edição, atendimento, situação e observações |
 | Internações | `/internacoes.html` | Registro, edição, transferência de quarto, alta, filtros por período e ordenação |
 | Cirurgias | `/cirurgias.html` | Agendamento, edição, cancelamento e conclusão de cirurgias |
-| Quartos | `/quartos.html` | Cadastro, capacidade, ocupação e situação |
+| Quartos | `/quartos.html` | Cadastro, capacidade, ocupação, situação e ordenação (número, andar ou vagas livres) |
 | Histórico médico | `/historico.html` | Ficha do paciente com consultas, internações, observações, filtro por período, impressão e exportação CSV |
 
 ## API REST
@@ -61,7 +61,7 @@ O banco fica em `./dados/hospital` (H2 em arquivo). Na primeira execução, quan
 | Consultas | `/consultas` | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}`, `PATCH /{id}/situacao`, `PATCH /{id}/observacoes` |
 | Internações | `/internacoes` | `GET` (filtros e `ordem`, ver `docs/internacoes.md`), `GET /{id}`, `POST`, `PUT /{id}`, `PATCH /{id}/transferencia`, `PATCH /{id}/alta` |
 | Cirurgias | `/cirurgias` | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `PATCH /{id}/cancelar`, `PATCH /{id}/realizar` |
-| Quartos | `/quartos` | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` |
+| Quartos | `/quartos` | `GET` (filtros e `ordem`: `numero-asc`, `numero-desc`, `andar` ou `vagas`), `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` |
 | Indicadores | `/indicadores` | `GET` (período opcional com `inicio` e `fim`, ver `docs/indicadores.md`) |
 
 Erros da API retornam JSON `{"mensagem": "..."}` com status 400 (dados inválidos), 404 (recurso inexistente) ou 409 (conflito de regra de negócio, como horário ocupado ou exclusão com vínculos).

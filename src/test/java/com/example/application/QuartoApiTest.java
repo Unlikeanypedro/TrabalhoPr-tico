@@ -89,4 +89,26 @@ class QuartoApiTest {
         assertTrue(enviar("GET", local, null).body().contains("\"andar\":30"));
         assertEquals(204, enviar("DELETE", local, null).statusCode());
     }
+
+    @Test void ordenaPelaApi() throws Exception {
+        for (String dados : new String[]{"{\"numero\":8803,\"andar\":8,\"capacidadeMaxima\":1}",
+                "{\"numero\":8801,\"andar\":9,\"capacidadeMaxima\":3}",
+                "{\"numero\":8802,\"andar\":7,\"capacidadeMaxima\":2}"}) {
+            assertEquals(201, enviar("POST", "/quartos", dados).statusCode());
+        }
+        String crescente = enviar("GET", "/quartos?ordem=numero-asc", null).body();
+        assertTrue(crescente.indexOf("8801") < crescente.indexOf("8802"));
+        assertTrue(crescente.indexOf("8802") < crescente.indexOf("8803"));
+        String decrescente = enviar("GET", "/quartos?ordem=numero-desc", null).body();
+        assertTrue(decrescente.indexOf("8803") < decrescente.indexOf("8802"));
+        String porAndar = enviar("GET", "/quartos?ordem=andar", null).body();
+        assertTrue(porAndar.indexOf("8802") < porAndar.indexOf("8803"));
+        assertTrue(porAndar.indexOf("8803") < porAndar.indexOf("8801"));
+        var invalida = enviar("GET", "/quartos?ordem=nome", null);
+        assertEquals(400, invalida.statusCode());
+        assertTrue(invalida.body().contains("Ordenação inválida"));
+        var tela = enviar("GET", "/quartos.html?ordem=vagas", null);
+        assertEquals(200, tela.statusCode());
+        assertTrue(tela.body().contains("value=\"vagas\" selected"));
+    }
 }

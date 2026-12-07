@@ -28,8 +28,9 @@ public class CirurgiaController {
             @RequestParam(required = false) Long pacienteId,
             @RequestParam(required = false) Long profissionalId,
             @RequestParam(required = false) Long salaId,
-            @RequestParam(required = false) SituacaoCirurgia situacao) {
-        return service.listar(data, pacienteId, profissionalId, salaId, situacao);
+            @RequestParam(required = false) SituacaoCirurgia situacao,
+            @RequestParam(defaultValue = CirurgiaService.ORDEM_PADRAO) String ordem) {
+        return service.listar(data, pacienteId, profissionalId, salaId, situacao, ordem);
     }
 
     @GetMapping("/{id}")

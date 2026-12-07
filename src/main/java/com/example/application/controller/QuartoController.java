@@ -18,8 +18,9 @@ public class QuartoController {
     @GetMapping
     public List<QuartoResponse> listar(@RequestParam(required = false) Integer numero,
             @RequestParam(required = false) Integer andar,
-            @RequestParam(required = false) SituacaoQuarto situacao) {
-        return service.listar(numero, andar, situacao).stream().map(quarto -> QuartoResponse.de(quarto)).toList();
+            @RequestParam(required = false) SituacaoQuarto situacao,
+            @RequestParam(defaultValue = QuartoService.ORDEM_PADRAO) String ordem) {
+        return service.listar(numero, andar, situacao, ordem).stream().map(quarto -> QuartoResponse.de(quarto)).toList();
     }
 
     @GetMapping("/{id}")
