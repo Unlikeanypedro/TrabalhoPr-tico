@@ -85,4 +85,32 @@ class ProfissionalServiceTest {
         service.atualizar(medico.getId(), dados("Ana Silva", "1", CategoriaProfissional.ESPECIALISTA, "Cardiologia", null));
         assertEquals("Ana Silva", service.buscar(medico.getId()).getNome());
     }
+
+    @Test void mesmoMetodoListaComOrdenacoesDiferentes() {
+        service.criar(dados("carla", "CRM/MG 30", CategoriaProfissional.CIRURGIAO, "Ortopedia", "Joelho"));
+        service.criar(dados("Ana", "CRM/MG 20", CategoriaProfissional.ESPECIALISTA, "Cardiologia", null));
+        service.criar(dados("Bruno", "CRM/MG 10", CategoriaProfissional.CLINICO_GERAL, null, null));
+        assertEquals(List.of("Ana", "Bruno", "carla"), nomes("nome"));
+        assertEquals(List.of("carla", "Bruno", "Ana"), nomes("nome-desc"));
+        assertEquals(List.of("Bruno", "Ana", "carla"), nomes("categoria"));
+        assertEquals(List.of("Bruno", "Ana", "carla"), nomes("registro"));
+        assertEquals(nomes("nome"), nomes(null));
+        assertEquals(List.of("Ana"), service.listar("a", CategoriaProfissional.ESPECIALISTA, null, "nome-desc")
+            .stream().map(Profissional::getNome).toList());
+        assertThrows(IllegalArgumentException.class, () -> service.listar(null, null, null, "idade"));
+        assertFalse(ProfissionalService.aceitaOrdenacao("qualquer"));
+    }
+
+    private List<String> nomes(String ordem) {
+        return service.listar(null, null, null, ordem).stream().map(Profissional::getNome).toList();
+    }
+
+    @Test void consultarRecebeFiltroEOrdemComoInterfacesFuncionais() {
+        service.criar(dados("Ana", "CRM/MG 1", CategoriaProfissional.CLINICO_GERAL, null, null));
+        service.criar(dados("Bruno", "CRM/MG 2", CategoriaProfissional.ESPECIALISTA, "Cardiologia", null));
+        service.criar(dados("Carla", "CRM/MG 3", CategoriaProfissional.CIRURGIAO, "Ortopedia", "Joelho"));
+        var comEspecialidade = service.consultar(p -> p.getEspecialidade() != null,
+            java.util.Comparator.comparing(Profissional::getNome).reversed());
+        assertEquals(List.of("Carla", "Bruno"), comEspecialidade.stream().map(Profissional::getNome).toList());
+    }
 }

@@ -50,12 +50,11 @@ function ajustarCategoria() {
 async function listar() {
     const busca = ++buscaAtual;
     const parametros = new URLSearchParams();
-    for (const campo of ['nome', 'categoria', 'especialidade']) {
+    for (const campo of ['nome', 'categoria', 'especialidade', 'ordem']) {
         if (filtro.elements[campo].value.trim()) parametros.set(campo, filtro.elements[campo].value.trim());
     }
     const profissionais = await api('?' + parametros);
     if (busca !== buscaAtual) return;
-    if (filtro.elements.ordem.value === 'desc') profissionais.reverse();
     const lista = document.querySelector('#lista-profissionais');
     lista.replaceChildren();
     document.querySelector('#resumo').textContent = `${profissionais.length} profissional(is) encontrado(s)`;

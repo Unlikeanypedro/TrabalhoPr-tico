@@ -5,11 +5,24 @@ import com.example.application.exception.*;
 import com.example.application.model.*;
 import com.example.application.repository.*;
 import java.util.*;
+import java.util.function.Predicate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ProfissionalService {
+    public static final String ORDEM_PADRAO = "nome";
+
+    private static final Comparator<Profissional> POR_NOME =
+        Comparator.comparing(Profissional::getNome, String.CASE_INSENSITIVE_ORDER).thenComparingLong(Profissional::getId);
+    private static final Map<String, Comparator<Profissional>> ORDENACOES = Map.of(
+        "nome", POR_NOME,
+        "nome-desc", POR_NOME.reversed(),
+        "categoria", Comparator.comparing(Profissional::getCategoria).thenComparing(POR_NOME),
+        "registro", Comparator.comparing(Profissional::getRegistroProfissional, String.CASE_INSENSITIVE_ORDER)
+            .thenComparingLong(Profissional::getId)
+    );
+
     private final ProfissionalRepository repository;
     private final ReferenciasConsulta referencias;
     private final ConsultaRepository consultas;
@@ -48,13 +61,33 @@ public class ProfissionalService {
     }
 
     public synchronized List<Profissional> listar(String nome, CategoriaProfissional categoria, String especialidade) {
-        return repository.listar().stream()
-            .filter(p -> nome == null || p.getNome().toLowerCase(Locale.ROOT).contains(nome.strip().toLowerCase(Locale.ROOT)))
-            .filter(p -> categoria == null || p.getCategoria() == categoria)
-            .filter(p -> especialidade == null || especialidade.isBlank() ||
-                p.getEspecialidade() != null && p.getEspecialidade().equalsIgnoreCase(especialidade.strip()))
-            .sorted(Comparator.comparing(Profissional::getNome, String.CASE_INSENSITIVE_ORDER).thenComparingLong(Profissional::getId))
-            .toList();
+        return listar(nome, categoria, especialidade, ORDEM_PADRAO);
+    }
+
+    public synchronized List<Profissional> listar(String nome, CategoriaProfissional categoria, String especialidade,
+            String ordem) {
+        String ordenacao = ordem == null || ordem.isBlank() ? ORDEM_PADRAO : ordem;
+        if (!aceitaOrdenacao(ordenacao))
+            throw new IllegalArgumentException("Ordenação inválida. Use nome, nome-desc, categoria ou registro.");
+        Predicate<Profissional> filtro = p -> true;
+        if (nome != null && !nome.isBlank()) {
+            String procurado = nome.strip().toLowerCase(Locale.ROOT);
+            filtro = filtro.and(p -> p.getNome().toLowerCase(Locale.ROOT).contains(procurado));
+        }
+        if (categoria != null) filtro = filtro.and(p -> p.getCategoria() == categoria);
+        if (especialidade != null && !especialidade.isBlank()) {
+            String procurada = especialidade.strip();
+            filtro = filtro.and(p -> p.getEspecialidade() != null && p.getEspecialidade().equalsIgnoreCase(procurada));
+        }
+        return consultar(filtro, ORDENACOES.get(ordenacao));
+    }
+
+    public synchronized List<Profissional> consultar(Predicate<Profissional> filtro, Comparator<Profissional> ordem) {
+        return repository.listar().stream().filter(filtro).sorted(ordem).toList();
+    }
+
+    public static boolean aceitaOrdenacao(String ordem) {
+        return ordem != null && ORDENACOES.containsKey(ordem);
     }
 
     public synchronized Profissional atualizar(long id, ProfissionalRequest dados) {

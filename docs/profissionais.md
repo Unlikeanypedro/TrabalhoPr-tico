@@ -13,6 +13,10 @@ Implementação da parte de profissionais descrita em `SPRINT2_TPPM-2.pdf`.
 - Cirurgião: registro e consulta de procedimentos realizados, incluindo paciente, data, horário e descrição.
 - Página `/profissionais.html` conectada à API, com cadastro, filtros, ordenação, edição, detalhes, exclusão e formulários específicos por categoria.
 
+## Filtros e ordenação com interfaces funcionais (Sprint 3)
+
+O `ProfissionalService` monta cada filtro informado (nome, categoria e especialidade) como um `Predicate<Profissional>` e junta os critérios com `and`. As ordenações ficam num `Map<String, Comparator<Profissional>>`, e o método `consultar(Predicate, Comparator)` aceita qualquer critério e ordem. A tela envia a ordenação escolhida para a API, então a ordem é decidida no servidor, e não no JavaScript.
+
 ## Persistência (Sprint 3)
 
 Profissionais, encaminhamentos e procedimentos ficam no banco, em `db/profissionais.sql` (tabelas `sprint3_profissional`, `sprint3_encaminhamento` e `sprint3_procedimento_profissional`), pelo `ProfissionalRepositoryJdbc`. A categoria gravada define qual classe é recriada na leitura (`ClinicoGeral`, `MedicoEspecialista` ou `Cirurgiao`). O `ProfissionalRepositoryEmMemoria` continua sendo usado nos testes unitários.
@@ -27,7 +31,7 @@ O registro de procedimentos aqui é o histórico de atuação do cirurgião exig
 
 | Método | Caminho | Operação |
 | --- | --- | --- |
-| GET | `/profissionais?nome=Ana&categoria=ESPECIALISTA&especialidade=Cardiologia` | Listar e filtrar; parâmetros opcionais |
+| GET | `/profissionais?nome=Ana&categoria=ESPECIALISTA&especialidade=Cardiologia&ordem=nome` | Listar e filtrar; parâmetros opcionais. `ordem`: `nome` (padrão), `nome-desc`, `categoria` ou `registro` |
 | POST | `/profissionais` | Cadastrar, com resposta 201 e `Location` |
 | GET | `/profissionais/{id}` | Obter detalhes |
 | PUT | `/profissionais/{id}` | Atualizar cadastro completo |

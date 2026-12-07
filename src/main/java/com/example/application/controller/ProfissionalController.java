@@ -17,8 +17,9 @@ public class ProfissionalController {
     @GetMapping
     public List<Profissional> listar(@RequestParam(required = false) String nome,
             @RequestParam(required = false) CategoriaProfissional categoria,
-            @RequestParam(required = false) String especialidade) {
-        return service.listar(nome, categoria, especialidade);
+            @RequestParam(required = false) String especialidade,
+            @RequestParam(defaultValue = ProfissionalService.ORDEM_PADRAO) String ordem) {
+        return service.listar(nome, categoria, especialidade, ordem);
     }
     @GetMapping("/{id}")
     public Profissional buscar(@PathVariable long id) { return service.buscar(id); }

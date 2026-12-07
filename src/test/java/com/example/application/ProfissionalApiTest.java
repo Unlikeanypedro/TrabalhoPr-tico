@@ -72,4 +72,29 @@ class ProfissionalApiTest {
         assertEquals(409, enviar("DELETE", local, null).statusCode());
         assertEquals(400, enviar("POST", local + "/procedimentos", dados.replace("2020", "2999")).statusCode());
     }
+
+    @Test void ordenaPelaApi() throws Exception {
+        String modelo = """
+            {"nome":"%s","registroProfissional":"%s","telefone":"31999999999",
+             "email":"ordem@hospital.com","categoria":"CLINICO_GERAL"}
+            """;
+        String[] locais = new String[2];
+        locais[0] = enviar("POST", "/profissionais", modelo.formatted("Zeca Ordem API", "CRM/MG ORD1"))
+            .headers().firstValue("Location").orElseThrow();
+        locais[1] = enviar("POST", "/profissionais", modelo.formatted("Abel Ordem API", "CRM/MG ORD2"))
+            .headers().firstValue("Location").orElseThrow();
+        try {
+            String crescente = enviar("GET", "/profissionais?nome=Ordem%20API&ordem=nome", null).body();
+            assertTrue(crescente.indexOf("Abel Ordem API") < crescente.indexOf("Zeca Ordem API"));
+            String decrescente = enviar("GET", "/profissionais?nome=Ordem%20API&ordem=nome-desc", null).body();
+            assertTrue(decrescente.indexOf("Zeca Ordem API") < decrescente.indexOf("Abel Ordem API"));
+            String porRegistro = enviar("GET", "/profissionais?nome=Ordem%20API&ordem=registro", null).body();
+            assertTrue(porRegistro.indexOf("CRM/MG ORD1") < porRegistro.indexOf("CRM/MG ORD2"));
+            var invalida = enviar("GET", "/profissionais?ordem=idade", null);
+            assertEquals(400, invalida.statusCode());
+            assertTrue(invalida.body().contains("Ordenação inválida"));
+        } finally {
+            for (String local : locais) assertEquals(204, enviar("DELETE", local, null).statusCode());
+        }
+    }
 }
